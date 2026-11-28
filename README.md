@@ -72,6 +72,23 @@ The demo at gilbertanderson.com runs without a server, because the server runs m
 
 On every push to `main`, the Pages workflow re-records the offline runs from that commit's code, checks the port against them, runs the browser tests (desktop, phone and an axe accessibility scan) and deploys. Runs recorded with Bedrock (`LLM_PROVIDER=bedrock sdlc-orchestrator record --scenario invoicing ...`) are committed and deployed as they are. The demo has the two offline runs for now; a run recorded with Claude on Amazon Bedrock is coming.
 
+### Recording with Bedrock from GitHub Actions
+
+The **Record a Bedrock run** workflow records the invoicing sample with Claude and opens a PR with the result, using GitHub's OIDC token instead of stored AWS keys. One-time setup:
+
+1. In the Amazon Bedrock console (us-east-1), open Claude Sonnet 4.5 in the model catalog and submit Anthropic's use case form.
+2. In AWS CloudShell, create the role that only this repo's `main` branch can assume:
+
+   ```bash
+   curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/bedrock-github-oidc.yaml
+   P=$(aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[?ends_with(Arn,'token.actions.githubusercontent.com')]|[0].Arn" --output text)
+   aws cloudformation deploy --stack-name prereviewer-github-bedrock --template-file bedrock-github-oidc.yaml \
+     --capabilities CAPABILITY_NAMED_IAM --parameter-overrides ExistingProviderArn="$P"
+   aws cloudformation describe-stacks --stack-name prereviewer-github-bedrock --query "Stacks[0].Outputs[0].OutputValue" --output text
+   ```
+
+3. Save the printed role ARN as the `AWS_ROLE_ARN` variable under the repo's Settings → Secrets and variables → Actions → Variables, then run the workflow from the Actions tab.
+
 ```bash
 cd frontend
 npm run dev:demo          # the demo with hot reload, at /ai-sdlc-orchestrator/
