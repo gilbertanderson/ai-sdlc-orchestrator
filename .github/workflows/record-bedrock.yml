@@ -1,0 +1,58 @@
+name: Record a Bedrock run
+
+# Runs the invoicing demo with Claude on Amazon Bedrock and opens a PR with the
+# recording, which then becomes the demo's featured run. Uses GitHub's OIDC token
+# to assume the role from infra/bedrock-github-oidc.yaml, so no AWS keys are stored.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the backend
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Record the invoicing run with Claude
+        working-directory: backend
+        env:
+          LLM_PROVIDER: bedrock
+        run: >-
+          sdlc-orchestrator record --scenario invoicing
+          --out-dir ../frontend/public/runs --golden-dir ../frontend/src/demo/golden
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Check the browser's output code against the recording
+        working-directory: frontend
+        run: npm ci && npm test
+      - name: Open a PR with the recording
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="bedrock-recording-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add frontend/public/runs frontend/src/demo/golden
+          git commit -m "Add a demo run recorded with Claude on Amazon Bedrock"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Add a demo run recorded with Claude on Amazon Bedrock" \
+            --body "Recorded by the Record a Bedrock run workflow (run ${{ github.run_id }}). Check the recording before merging." \
+            || echo "::notice::Pushed $branch. Open a PR from it to publish the recording."

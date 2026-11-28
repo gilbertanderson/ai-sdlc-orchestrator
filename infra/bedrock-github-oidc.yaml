@@ -1,0 +1,64 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Lets GitHub Actions in gilbertanderson/ai-sdlc-orchestrator call Claude on Amazon
+  Bedrock without stored keys. Only workflows on the main branch can assume the
+  role, and it can only invoke Claude Sonnet 4.5.
+
+Parameters:
+  ExistingProviderArn:
+    Type: String
+    Default: ""
+    Description: ARN of the account's GitHub OIDC provider if one already exists; leave empty to create it.
+  ModelPattern:
+    Type: String
+    Default: anthropic.claude-sonnet-4-5-*
+    Description: Which Bedrock models the role may invoke.
+
+Conditions:
+  CreateProvider: !Or [!Equals [!Ref ExistingProviderArn, ""], !Equals [!Ref ExistingProviderArn, "None"]]
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  RecorderRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: prereviewer-github-bedrock
+      Description: Assumed by PreReviewer's "Record a Bedrock run" workflow on main.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateProvider, !Ref GitHubProvider, !Ref ExistingProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                # Both subject formats: by name, and by the account and repo IDs.
+                token.actions.githubusercontent.com:sub:
+                  - repo:gilbertanderson/ai-sdlc-orchestrator:ref:refs/heads/main
+                  - repo:gilbertanderson@24436498/ai-sdlc-orchestrator@1469755115:ref:refs/heads/main
+      Policies:
+        - PolicyName: invoke-claude
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: InvokeClaude
+                Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelPattern}
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/us.${ModelPattern}
+
+Outputs:
+  RoleArn:
+    Description: Save this as the AWS_ROLE_ARN variable in the repo's Actions settings.
+    Value: !GetAtt RecorderRole.Arn
