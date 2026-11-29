@@ -24,7 +24,7 @@ jobs:
         run: pip install -e ".[dev]"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN || 'arn:aws:iam::482391221912:role/prereviewer-github-bedrock' }}
           aws-region: us-east-1
       - name: Record the invoicing run with Claude
         working-directory: backend
