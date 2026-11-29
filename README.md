@@ -77,14 +77,10 @@ On every push to `main`, the Pages workflow re-records the offline runs from tha
 The **Record a Bedrock run** workflow records the invoicing sample with Claude and opens a PR with the result, using GitHub's OIDC token instead of stored AWS keys. One-time setup:
 
 1. In the Amazon Bedrock console (us-east-1), open Claude Sonnet 5.5 in the model catalog and submit Anthropic's use case form.
-2. In AWS CloudShell, create the role that only this repo's `main` branch can assume:
+2. In AWS CloudShell, create the role that only this repo's `main` branch can assume. Rerunning it later updates the role:
 
    ```bash
-   curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/bedrock-github-oidc.yaml
-   P=$(aws iam list-open-id-connect-providers --query "OpenIDConnectProviderList[?ends_with(Arn,'token.actions.githubusercontent.com')]|[0].Arn" --output text)
-   aws cloudformation deploy --stack-name prereviewer-github-bedrock --template-file bedrock-github-oidc.yaml \
-     --capabilities CAPABILITY_NAMED_IAM --parameter-overrides ExistingProviderArn="$P"
-   aws cloudformation describe-stacks --stack-name prereviewer-github-bedrock --query "Stacks[0].Outputs[0].OutputValue" --output text
+   curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
    ```
 
 3. Run the workflow from the Actions tab. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
