@@ -76,7 +76,7 @@ On every push to `main`, the Pages workflow re-records the offline runs from tha
 
 The **Record a Bedrock run** workflow records the invoicing sample with Claude and opens a PR with the result, using GitHub's OIDC token instead of stored AWS keys. One-time setup:
 
-1. In the Amazon Bedrock console (us-east-1), open Claude Sonnet 4.5 in the model catalog and submit Anthropic's use case form.
+1. In the Amazon Bedrock console (us-east-1), open Claude Sonnet 5.5 in the model catalog and submit Anthropic's use case form.
 2. In AWS CloudShell, create the role that only this repo's `main` branch can assume:
 
    ```bash
@@ -106,7 +106,7 @@ npm run e2e               # Playwright: the full visitor flow on desktop and pho
 ```bash
 export LLM_PROVIDER=bedrock
 export AWS_REGION=us-east-1
-export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-5-20250929-v1:0   # any Bedrock chat model ID or inference profile
+export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5            # any Bedrock chat model ID or inference profile
 ```
 
 Other settings: `MAX_TEST_ATTEMPTS` (3), `MAX_TEST_FILES` (3), `TEST_TIMEOUT_S` (60), `RUNS_DIR` (`./runs`).

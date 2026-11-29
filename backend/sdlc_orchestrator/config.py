@@ -14,7 +14,7 @@ class Settings:
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "offline"))
     bedrock_model_id: str = field(
         default_factory=lambda: os.getenv(
-            "BEDROCK_MODEL_ID", "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+            "BEDROCK_MODEL_ID", "us.anthropic.claude-sonnet-5-5"
         )
     )
     aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "us-east-1"))

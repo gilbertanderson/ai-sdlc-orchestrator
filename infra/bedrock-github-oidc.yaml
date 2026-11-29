@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >-
   Lets GitHub Actions in gilbertanderson/ai-sdlc-orchestrator call Claude on Amazon
   Bedrock without stored keys. Only workflows on the main branch can assume the
-  role, and it can only invoke Claude Sonnet 4.5.
+  role, and it can only invoke Anthropic's Claude models.
 
 Parameters:
   ExistingProviderArn:
@@ -11,7 +11,7 @@ Parameters:
     Description: ARN of the account's GitHub OIDC provider if one already exists; leave empty to create it.
   ModelPattern:
     Type: String
-    Default: anthropic.claude-sonnet-4-5-*
+    Default: anthropic.claude-*
     Description: Which Bedrock models the role may invoke.
 
 Conditions:

@@ -119,6 +119,7 @@ def test_record_command(tmp_path, capsys):
     ("bedrock:anthropic.claude-opus-4-1-20250805-v1:0", "Claude Opus 4.1 on Amazon Bedrock"),
     ("bedrock:anthropic.claude-sonnet-4-20250514-v1:0", "Claude Sonnet 4 on Amazon Bedrock"),
     ("bedrock:anthropic.claude-3-5-haiku-20241022-v1:0", "Claude Haiku 3.5 on Amazon Bedrock"),
+    ("bedrock:us.anthropic.claude-sonnet-5-5", "Claude Sonnet 5.5 on Amazon Bedrock"),
     ("bedrock:amazon.nova-pro-v1:0", "amazon.nova-pro-v1:0 on Amazon Bedrock"),
 ])
 def test_model_label(name, label):
