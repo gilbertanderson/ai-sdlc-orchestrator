@@ -74,9 +74,9 @@ On every push to `main`, the Pages workflow re-records the offline runs from tha
 
 ### Recording with Claude from GitHub Actions
 
-The **Record a Claude run** workflow records the invoicing sample with Claude and opens a PR with the result. Its `provider` input picks where Claude runs.
+The **Record a Claude run** workflow records the invoicing sample with Claude and opens a PR with the result. Its `providers` input defaults to `both`, which records with each provider in parallel and opens one PR with whichever runs succeeded.
 
-**Claude API (`anthropic`, the default).** Create a key at console.anthropic.com and save it as the repository secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions). Then run the workflow.
+**Claude API (`anthropic`).** Create a key at console.anthropic.com and save it as the repository secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions). Then run the workflow.
 
 **Amazon Bedrock (`bedrock`).** Uses GitHub's OIDC token instead of stored AWS keys. One-time setup:
 
@@ -87,9 +87,9 @@ The **Record a Claude run** workflow records the invoicing sample with Claude an
    curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
    ```
 
-3. Run the workflow from the Actions tab with `provider` set to `bedrock`. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
+3. Run the workflow from the Actions tab with `providers` set to `both` or `bedrock`. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
 
-**Switching from the Claude API to Bedrock.** Nothing in the code changes. Once a test prompt answers in the Bedrock playground for Claude Sonnet 5.5, run the workflow with `provider` set to `bedrock` and merge its PR. The Bedrock run then sits next to the Claude API run. To show only Bedrock, delete `invoicing-anthropic.json` and its entry in `frontend/public/runs/index.json`, then remove the `ANTHROPIC_API_KEY` secret.
+**Switching from the Claude API to Bedrock.** Nothing in the code changes. Once a test prompt answers in the Bedrock playground for Claude Sonnet 5.5, run the workflow again (`both` is fine) and merge its PR. The Bedrock run then sits next to the Claude API run. To show only Bedrock, delete `invoicing-anthropic.json` and its entry in `frontend/public/runs/index.json`, then remove the `ANTHROPIC_API_KEY` secret.
 
 ```bash
 cd frontend
@@ -105,6 +105,8 @@ npm run e2e               # Playwright: the full visitor flow on desktop and pho
 | `offline` (default) | A deterministic heuristic model that answers every agent task without any credentials. It builds tests from docstring examples and signatures, confirms rule hits and dismisses obvious placeholders. It's what the tests and the demo use. |
 | `anthropic` | Claude through the Claude API. Reads `ANTHROPIC_API_KEY`; `ANTHROPIC_MODEL` defaults to `claude-sonnet-5-5`. |
 | `bedrock` | Claude on AWS Bedrock through the Converse API (`langchain-aws`). Uses your normal AWS credentials. |
+
+Set `LLM_FALLBACK` to a second provider to keep runs going when the first one is down. For example, `LLM_PROVIDER=bedrock LLM_FALLBACK=anthropic` sends a tiny test prompt to Bedrock when a run starts and uses the Claude API instead if it fails, and also switches over for the rest of the run if Bedrock errors partway through.
 
 ```bash
 export LLM_PROVIDER=bedrock
