@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates the AWS role that PreReviewer's "Record a Bedrock run" workflow uses.
+# Creates the AWS role that PreReviewer's "Record a Claude run" workflow (provider bedrock) uses.
 # Run in AWS CloudShell (us-east-1) while signed in as an admin or the root user:
 #   bash setup-bedrock-role.sh
 set -euo pipefail
