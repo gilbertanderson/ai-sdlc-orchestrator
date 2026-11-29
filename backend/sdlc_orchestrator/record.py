@@ -34,9 +34,10 @@ def model_label(name: str) -> str:
     """A readable name for the model behind a run, e.g. 'Claude Sonnet 4.5 on Amazon Bedrock'."""
     if name == "offline-heuristics":
         return "Offline heuristic model"
-    if not name.startswith("bedrock:"):
+    provider, _, model_id = name.partition(":")
+    where = {"bedrock": "on Amazon Bedrock", "anthropic": "via the Claude API"}.get(provider)
+    if where is None:
         return name
-    model_id = name.split(":", 1)[1]
     new = re.search(r"claude-(opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?=-\d{8}|-v\d|:|$)", model_id)
     old = re.search(r"claude-(\d+)(?:-(\d{1,2}))?-(opus|sonnet|haiku)", model_id)
     if new:
@@ -44,9 +45,9 @@ def model_label(name: str) -> str:
     elif old:
         major, minor, family = old.group(1), old.group(2), old.group(3)
     else:
-        return f"{model_id} on Amazon Bedrock"
+        return f"{model_id} {where}"
     version = f"{major}.{minor}" if minor else major
-    return f"Claude {family.capitalize()} {version} on Amazon Bedrock"
+    return f"Claude {family.capitalize()} {version} {where}"
 
 
 def _scrubber() -> Any:

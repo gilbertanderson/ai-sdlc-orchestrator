@@ -1,8 +1,8 @@
 """Model access.
 
 Every agent calls `LLM.run(task, system, user, context)` and gets back a dict.
-`BedrockLLM` sends the system and user prompts to AWS Bedrock and parses the JSON
-reply. `OfflineLLM` answers the same tasks with deterministic heuristics over the
+`AnthropicLLM` sends the system and user prompts to the Claude API and `BedrockLLM`
+sends them to Claude on AWS Bedrock; both parse the JSON reply. `OfflineLLM` answers the same tasks with deterministic heuristics over the
 structured `context`, so the pipeline, the tests and the demo run without credentials.
 """
 
@@ -58,10 +58,10 @@ class BedrockLLM:
         from langchain_aws import ChatBedrockConverse
 
         self.name = f"bedrock:{settings.bedrock_model_id}"
+        # Current Claude models reject non-default sampling settings, so none are set.
         self._model = ChatBedrockConverse(
             model=settings.bedrock_model_id,
             region_name=settings.aws_region,
-            temperature=0,
             max_tokens=4096,
         )
 
@@ -73,6 +73,32 @@ class BedrockLLM:
         except (ValueError, json.JSONDecodeError):
             messages += [("ai", _text(reply.content)), ("human", "That was not valid JSON. Reply with only the JSON object.")]
             return extract_json(_text(self._model.invoke(messages).content))
+
+
+class AnthropicLLM:
+    """Claude through the Claude API. Reads ANTHROPIC_API_KEY from the environment."""
+
+    def __init__(self, settings: Settings, client: Any = None):
+        if client is None:
+            import anthropic
+
+            client = anthropic.Anthropic()
+        self._client = client
+        self._model = settings.anthropic_model
+        self.name = f"anthropic:{settings.anthropic_model}"
+
+    def _ask(self, system: str, messages: list[dict[str, str]]) -> str:
+        reply = self._client.messages.create(model=self._model, max_tokens=4096, system=system, messages=messages)
+        return "".join(getattr(block, "text", "") for block in reply.content if getattr(block, "type", "") == "text")
+
+    def run(self, task: str, system: str, user: str, context: dict[str, Any]) -> dict[str, Any]:
+        messages = [{"role": "user", "content": user}]
+        text = self._ask(system, messages)
+        try:
+            return extract_json(text)
+        except (ValueError, json.JSONDecodeError):
+            messages += [{"role": "assistant", "content": text}, {"role": "user", "content": "That was not valid JSON. Reply with only the JSON object."}]
+            return extract_json(self._ask(system, messages))
 
 
 def _text(content: Any) -> str:
@@ -270,8 +296,10 @@ def _doc_examples(doc: str) -> list[tuple[str, str]]:
 
 
 def get_llm(settings: Settings) -> LLM:
+    if settings.llm_provider == "anthropic":
+        return AnthropicLLM(settings)
     if settings.llm_provider == "bedrock":
         return BedrockLLM(settings)
     if settings.llm_provider == "offline":
         return OfflineLLM()
-    raise ValueError(f"Unknown LLM_PROVIDER {settings.llm_provider!r}; use 'bedrock' or 'offline'")
+    raise ValueError(f"Unknown LLM_PROVIDER {settings.llm_provider!r}; use 'anthropic', 'bedrock' or 'offline'")
