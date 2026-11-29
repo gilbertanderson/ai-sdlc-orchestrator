@@ -30,6 +30,7 @@ jobs:
         working-directory: backend
         env:
           LLM_PROVIDER: bedrock
+          BEDROCK_MODEL_ID: us.anthropic.claude-sonnet-5-5
         run: >-
           sdlc-orchestrator record --scenario invoicing
           --out-dir ../frontend/public/runs --golden-dir ../frontend/src/demo/golden
