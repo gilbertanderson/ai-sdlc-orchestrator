@@ -65,6 +65,9 @@ class BedrockLLM:
             max_tokens=4096,
         )
 
+    def ping(self) -> None:
+        self._model.invoke([("human", "Reply with OK.")])
+
     def run(self, task: str, system: str, user: str, context: dict[str, Any]) -> dict[str, Any]:
         messages = [("system", system), ("human", user)]
         reply = self._model.invoke(messages)
@@ -86,6 +89,9 @@ class AnthropicLLM:
         self._client = client
         self._model = settings.anthropic_model
         self.name = f"anthropic:{settings.anthropic_model}"
+
+    def ping(self) -> None:
+        self._client.messages.create(model=self._model, max_tokens=16, messages=[{"role": "user", "content": "Reply with OK."}])
 
     def _ask(self, system: str, messages: list[dict[str, str]]) -> str:
         reply = self._client.messages.create(model=self._model, max_tokens=4096, system=system, messages=messages)
@@ -295,11 +301,61 @@ def _doc_examples(doc: str) -> list[tuple[str, str]]:
     return examples
 
 
-def get_llm(settings: Settings) -> LLM:
-    if settings.llm_provider == "anthropic":
+class FallbackLLM:
+    """Uses `primary` and switches to `fallback` for good if `primary` fails.
+
+    The first time the name is read (when a run starts) it sends a tiny test prompt,
+    so a provider that is down is skipped before any agent runs and the run's model
+    name stays true from the first event to the last.
+    """
+
+    def __init__(self, primary: Any, fallback: Any, log: Any = print):
+        self.primary, self.fallback, self._log = primary, fallback, log
+        self._active: Any = None
+
+    def _switch(self, err: Exception) -> None:
+        self._log(f"{self.primary.name} failed ({type(err).__name__}: {err}); using {self.fallback.name}")
+        self._active = self.fallback
+
+    @property
+    def active(self) -> Any:
+        if self._active is None:
+            self._active = self.primary
+            try:
+                if hasattr(self.primary, "ping"):
+                    self.primary.ping()
+            except Exception as err:  # noqa: BLE001 - any failure means use the fallback
+                self._switch(err)
+        return self._active
+
+    @property
+    def name(self) -> str:
+        return self.active.name
+
+    def run(self, task: str, system: str, user: str, context: dict[str, Any]) -> dict[str, Any]:
+        llm = self.active
+        if llm is self.fallback:
+            return llm.run(task, system, user, context)
+        try:
+            return llm.run(task, system, user, context)
+        except Exception as err:  # noqa: BLE001
+            self._switch(err)
+            return self.fallback.run(task, system, user, context)
+
+
+def _provider(name: str, settings: Settings) -> LLM:
+    if name == "anthropic":
         return AnthropicLLM(settings)
-    if settings.llm_provider == "bedrock":
+    if name == "bedrock":
         return BedrockLLM(settings)
-    if settings.llm_provider == "offline":
+    if name == "offline":
         return OfflineLLM()
-    raise ValueError(f"Unknown LLM_PROVIDER {settings.llm_provider!r}; use 'anthropic', 'bedrock' or 'offline'")
+    raise ValueError(f"Unknown provider {name!r}; use 'anthropic', 'bedrock' or 'offline'")
+
+
+def get_llm(settings: Settings) -> LLM:
+    primary = _provider(settings.llm_provider, settings)
+    if settings.llm_fallback and settings.llm_fallback != settings.llm_provider:
+        return FallbackLLM(primary, _provider(settings.llm_fallback, settings))
+    return primary
+

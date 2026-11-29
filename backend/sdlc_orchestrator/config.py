@@ -18,6 +18,8 @@ class Settings:
             "BEDROCK_MODEL_ID", "us.anthropic.claude-sonnet-5-5"
         )
     )
+    # Optional second provider. If the first one fails, the run switches to this one.
+    llm_fallback: str = field(default_factory=lambda: os.getenv("LLM_FALLBACK", ""))
     anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
     aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "us-east-1"))
     max_test_attempts: int = field(default_factory=lambda: int(os.getenv("MAX_TEST_ATTEMPTS", "3")))

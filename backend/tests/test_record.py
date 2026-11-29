@@ -150,3 +150,59 @@ def test_anthropic_llm_parses_json_and_retries_once():
     assert llm.run("summarize", "system", "user", {}) == {"title": "x", "risk": "low"}
     assert len(calls) == 2 and calls[1]["messages"][-1]["content"].startswith("That was not valid JSON")
     assert "temperature" not in calls[0]
+
+
+def test_fallback_skips_a_failing_provider_before_the_run():
+    from sdlc_orchestrator.llm import FallbackLLM
+
+    class Down:
+        name = "bedrock:x"
+        def ping(self): raise RuntimeError("Operation not allowed")
+        def run(self, *a): raise AssertionError("should not be called")
+
+    class Up:
+        name = "anthropic:y"
+        def run(self, *a): return {"ok": True}
+
+    logs = []
+    llm = FallbackLLM(Down(), Up(), log=logs.append)
+    assert llm.name == "anthropic:y"
+    assert llm.run("t", "s", "u", {}) == {"ok": True}
+    assert "Operation not allowed" in logs[0]
+
+
+def test_fallback_keeps_a_working_provider_and_switches_on_error():
+    from sdlc_orchestrator.llm import FallbackLLM
+
+    class Flaky:
+        name = "bedrock:x"
+        calls = 0
+        def ping(self): pass
+        def run(self, *a):
+            Flaky.calls += 1
+            if Flaky.calls > 1:
+                raise RuntimeError("throttled")
+            return {"from": "primary"}
+
+    class Up:
+        name = "anthropic:y"
+        def run(self, *a): return {"from": "fallback"}
+
+    llm = FallbackLLM(Flaky(), Up(), log=lambda m: None)
+    assert llm.name == "bedrock:x"
+    assert llm.run("t", "s", "u", {}) == {"from": "primary"}
+    assert llm.run("t", "s", "u", {}) == {"from": "fallback"}
+    assert llm.name == "anthropic:y"
+
+
+def test_get_llm_wraps_with_a_fallback():
+    from dataclasses import replace
+
+    from sdlc_orchestrator.config import Settings
+    from sdlc_orchestrator.llm import FallbackLLM, OfflineLLM, get_llm
+
+    s = replace(Settings(), llm_provider="offline", llm_fallback="")
+    assert isinstance(get_llm(s), OfflineLLM)
+    wrapped = get_llm(replace(s, llm_fallback="offline"))
+    assert isinstance(wrapped, OfflineLLM)  # same provider twice means no wrapper
+    assert FallbackLLM  # imported

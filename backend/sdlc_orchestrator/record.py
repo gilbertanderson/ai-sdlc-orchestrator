@@ -121,7 +121,8 @@ def record(scenario: str, llm: LLM | None = None, settings: Settings | None = No
     settings = settings or get_settings()
     llm = llm or get_llm(settings)
     spec = get_scenario(scenario)
-    provider = llm.name.split(":", 1)[0]
+    model = llm.name  # reading it settles a fallback before the run starts
+    provider = model.split(":", 1)[0]
     rec_id = spec.id if provider == "offline-heuristics" else f"{spec.id}-{provider}"
 
     with tempfile.TemporaryDirectory(prefix="sdlc-record-") as tmp:
@@ -141,6 +142,8 @@ def record(scenario: str, llm: LLM | None = None, settings: Settings | None = No
         if payload is None:
             raise RuntimeError(f"scenario {scenario!r} finished without pausing for review")
         state = graph.get_state(cfg).values
+    if llm.name != model:
+        raise RuntimeError(f"the model changed mid-run ({model} to {llm.name}); record again")
 
     messages = [{"t": round(max(e["ts"] - started, 0), 3), "m": {k: v for k, v in e.items() if k != "ts"}} for e in events]
     t_end = round(finished - started, 3)
@@ -156,8 +159,8 @@ def record(scenario: str, llm: LLM | None = None, settings: Settings | None = No
         "title": spec.title,
         "blurb": spec.blurb,
         "order": order,
-        "model": llm.name,
-        "model_label": model_label(llm.name),
+        "model": model,
+        "model_label": model_label(model),
         "recorded_at": dt.date.today().isoformat(),
         "duration_s": t_end,
         "request": {"repo": None, "base": spec.base, "head": spec.head, "demo": True, "scenario": spec.id},
