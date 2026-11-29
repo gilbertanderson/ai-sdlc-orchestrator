@@ -10,13 +10,15 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Settings:
     # "offline" runs a deterministic, rule-based model so the whole pipeline works
-    # without cloud credentials. "bedrock" calls AWS Bedrock through the Converse API.
+    # without cloud credentials. "anthropic" calls the Claude API (ANTHROPIC_API_KEY) and
+    # "bedrock" calls Claude on AWS Bedrock through the Converse API.
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "offline"))
     bedrock_model_id: str = field(
         default_factory=lambda: os.getenv(
             "BEDROCK_MODEL_ID", "us.anthropic.claude-sonnet-5-5"
         )
     )
+    anthropic_model: str = field(default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"))
     aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "us-east-1"))
     max_test_attempts: int = field(default_factory=lambda: int(os.getenv("MAX_TEST_ATTEMPTS", "3")))
     max_test_files: int = field(default_factory=lambda: int(os.getenv("MAX_TEST_FILES", "3")))

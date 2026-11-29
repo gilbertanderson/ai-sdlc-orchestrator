@@ -1,10 +1,20 @@
-name: Record a Bedrock run
+name: Record a Claude run
 
-# Runs the invoicing demo with Claude on Amazon Bedrock and opens a PR with the
-# recording, which then becomes the demo's featured run. Uses GitHub's OIDC token
-# to assume the role from infra/bedrock-github-oidc.yaml, so no AWS keys are stored.
+# Runs the invoicing demo with Claude and opens a PR with the recording, which then
+# joins the demo. Pick where Claude runs:
+#   anthropic: the Claude API, using the ANTHROPIC_API_KEY repository secret.
+#   bedrock:   Amazon Bedrock, using GitHub's OIDC token to assume the role from
+#              infra/bedrock-github-oidc.yaml, so no AWS keys are stored.
+# Each provider gets its own recording (invoicing-anthropic, invoicing-bedrock), so
+# both can sit in the demo at once.
 on:
   workflow_dispatch:
+    inputs:
+      provider:
+        description: Where Claude runs
+        type: choice
+        options: [anthropic, bedrock]
+        default: anthropic
 
 permissions:
   id-token: write
@@ -22,14 +32,17 @@ jobs:
       - name: Install the backend
         working-directory: backend
         run: pip install -e ".[dev]"
-      - uses: aws-actions/configure-aws-credentials@v4
+      - if: inputs.provider == 'bedrock'
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN || 'arn:aws:iam::357008960538:role/prereviewer-github-bedrock' }}
           aws-region: us-east-1
       - name: Record the invoicing run with Claude
         working-directory: backend
         env:
-          LLM_PROVIDER: bedrock
+          LLM_PROVIDER: ${{ inputs.provider }}
+          ANTHROPIC_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_MODEL: claude-sonnet-5-5
           BEDROCK_MODEL_ID: us.anthropic.claude-sonnet-5-5
         run: >-
           sdlc-orchestrator record --scenario invoicing
@@ -45,15 +58,16 @@ jobs:
       - name: Open a PR with the recording
         env:
           GH_TOKEN: ${{ github.token }}
+          PROVIDER: ${{ inputs.provider }}
         run: |
-          branch="bedrock-recording-${{ github.run_id }}"
+          branch="${{ inputs.provider }}-recording-${{ github.run_id }}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           git add frontend/public/runs frontend/src/demo/golden
-          git commit -m "Add a demo run recorded with Claude on Amazon Bedrock"
+          git commit -m "Add a demo run recorded with Claude ($PROVIDER)"
           git push -u origin "$branch"
           gh pr create --base main --head "$branch" \
-            --title "Add a demo run recorded with Claude on Amazon Bedrock" \
-            --body "Recorded by the Record a Bedrock run workflow (run ${{ github.run_id }}). Check the recording before merging." \
+            --title "Add a demo run recorded with Claude ($PROVIDER)" \
+            --body "Recorded by the Record a Claude run workflow (run ${{ github.run_id }}). Check the recording before merging." \
             || echo "::notice::Pushed $branch. Open a PR from it to publish the recording."

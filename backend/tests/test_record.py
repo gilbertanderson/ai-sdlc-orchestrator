@@ -120,6 +120,7 @@ def test_record_command(tmp_path, capsys):
     ("bedrock:anthropic.claude-sonnet-4-20250514-v1:0", "Claude Sonnet 4 on Amazon Bedrock"),
     ("bedrock:anthropic.claude-3-5-haiku-20241022-v1:0", "Claude Haiku 3.5 on Amazon Bedrock"),
     ("bedrock:us.anthropic.claude-sonnet-5-5", "Claude Sonnet 5.5 on Amazon Bedrock"),
+    ("anthropic:claude-sonnet-5-5", "Claude Sonnet 5.5 via the Claude API"),
     ("bedrock:amazon.nova-pro-v1:0", "amazon.nova-pro-v1:0 on Amazon Bedrock"),
 ])
 def test_model_label(name, label):
@@ -129,3 +130,23 @@ def test_model_label(name, label):
 def test_unknown_scenario_is_rejected(tmp_path):
     with pytest.raises(ValueError, match="Unknown demo scenario"):
         make_demo_repo(tmp_path / "x", "nope")
+
+
+def test_anthropic_llm_parses_json_and_retries_once():
+    from types import SimpleNamespace
+
+    from sdlc_orchestrator.config import Settings
+    from sdlc_orchestrator.llm import AnthropicLLM
+
+    replies = iter(["Sure! Here you go.", 'Here: {"title": "x", "risk": "low"}'])
+    calls = []
+
+    def create(**kw):
+        calls.append(kw)
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=next(replies))])
+
+    llm = AnthropicLLM(Settings(), client=SimpleNamespace(messages=SimpleNamespace(create=create)))
+    assert llm.name == "anthropic:claude-sonnet-5-5"
+    assert llm.run("summarize", "system", "user", {}) == {"title": "x", "risk": "low"}
+    assert len(calls) == 2 and calls[1]["messages"][-1]["content"].startswith("That was not valid JSON")
+    assert "temperature" not in calls[0]

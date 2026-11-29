@@ -4,7 +4,7 @@ PR prep before the human review: agents draft the description, tests and securit
 
 An agentic workflow that prepares pull requests. A planner agent reads a branch's diff and sends work to three specialist agents, which write the PR description, generate and run unit tests, and scan the change for security issues. Each agent works in a plan, observe, execute loop, streams its reasoning to a live dashboard over WebSocket, and then the whole run pauses until a human approves, edits or rejects it.
 
-Built with **LangGraph**, **AWS Bedrock**, **FastAPI**, and **React + TypeScript**.
+Built with **LangGraph**, **Claude** (Claude API or AWS Bedrock), **FastAPI**, and **React + TypeScript**.
 
 **Try it:** [gilbertanderson.com/ai-sdlc-orchestrator](https://gilbertanderson.com/ai-sdlc-orchestrator/) replays recorded runs of the real agents in your browser. Watch them work through a branch, then approve, edit or reject the PR yourself and download what they prepared. Nothing is installed and nothing leaves the page.
 
@@ -70,11 +70,15 @@ The demo at gilbertanderson.com runs without a server, because the server runs m
 
 ![After approval: the files to download and a preview of the PR description, with the dismissed finding left out](docs/demo-report.png)
 
-On every push to `main`, the Pages workflow re-records the offline runs from that commit's code, checks the port against them, runs the browser tests (desktop, phone and an axe accessibility scan) and deploys. Runs recorded with Bedrock (`LLM_PROVIDER=bedrock sdlc-orchestrator record --scenario invoicing ...`) are committed and deployed as they are. The demo has the two offline runs for now; a run recorded with Claude on Amazon Bedrock is coming.
+On every push to `main`, the Pages workflow re-records the offline runs from that commit's code, checks the port against them, runs the browser tests (desktop, phone and an axe accessibility scan) and deploys. Runs recorded with Claude (`LLM_PROVIDER=anthropic` or `bedrock`, then `sdlc-orchestrator record --scenario invoicing ...`) are committed and deployed as they are. Each provider gets its own recording, so a Claude API run and a Bedrock run can be in the demo at the same time.
 
-### Recording with Bedrock from GitHub Actions
+### Recording with Claude from GitHub Actions
 
-The **Record a Bedrock run** workflow records the invoicing sample with Claude and opens a PR with the result, using GitHub's OIDC token instead of stored AWS keys. One-time setup:
+The **Record a Claude run** workflow records the invoicing sample with Claude and opens a PR with the result. Its `provider` input picks where Claude runs.
+
+**Claude API (`anthropic`, the default).** Create a key at console.anthropic.com and save it as the repository secret `ANTHROPIC_API_KEY` (Settings, Secrets and variables, Actions). Then run the workflow.
+
+**Amazon Bedrock (`bedrock`).** Uses GitHub's OIDC token instead of stored AWS keys. One-time setup:
 
 1. In the Amazon Bedrock console (us-east-1), open Claude Sonnet 5.5 in the model catalog and submit Anthropic's use case form.
 2. In AWS CloudShell, create the role that only this repo's `main` branch can assume. Rerunning it later updates the role:
@@ -83,7 +87,9 @@ The **Record a Bedrock run** workflow records the invoicing sample with Claude a
    curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
    ```
 
-3. Run the workflow from the Actions tab. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
+3. Run the workflow from the Actions tab with `provider` set to `bedrock`. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
+
+**Switching from the Claude API to Bedrock.** Nothing in the code changes. Once a test prompt answers in the Bedrock playground for Claude Sonnet 5.5, run the workflow with `provider` set to `bedrock` and merge its PR. The Bedrock run then sits next to the Claude API run. To show only Bedrock, delete `invoicing-anthropic.json` and its entry in `frontend/public/runs/index.json`, then remove the `ANTHROPIC_API_KEY` secret.
 
 ```bash
 cd frontend
@@ -97,6 +103,7 @@ npm run e2e               # Playwright: the full visitor flow on desktop and pho
 | `LLM_PROVIDER` | What runs |
 |---|---|
 | `offline` (default) | A deterministic heuristic model that answers every agent task without any credentials. It builds tests from docstring examples and signatures, confirms rule hits and dismisses obvious placeholders. It's what the tests and the demo use. |
+| `anthropic` | Claude through the Claude API. Reads `ANTHROPIC_API_KEY`; `ANTHROPIC_MODEL` defaults to `claude-sonnet-5-5`. |
 | `bedrock` | Claude on AWS Bedrock through the Converse API (`langchain-aws`). Uses your normal AWS credentials. |
 
 ```bash
@@ -134,7 +141,7 @@ cd frontend && npm run e2e   # the browser demo end to end, with an accessibilit
 ```
 backend/sdlc_orchestrator/
   graph.py           LangGraph workflow and agents
-  llm.py             Bedrock and offline models
+  llm.py             Claude API, Bedrock and offline models
   prompts.py         Agent system prompts
   security_rules.py  Deterministic security rules
   testrunner.py      Clean checkouts and pytest runs
