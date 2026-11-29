@@ -87,7 +87,7 @@ The **Record a Bedrock run** workflow records the invoicing sample with Claude a
    aws cloudformation describe-stacks --stack-name prereviewer-github-bedrock --query "Stacks[0].Outputs[0].OutputValue" --output text
    ```
 
-3. Save the printed role ARN as the `AWS_ROLE_ARN` variable under the repo's Settings → Secrets and variables → Actions → Variables, then run the workflow from the Actions tab.
+3. Run the workflow from the Actions tab. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
 
 ```bash
 cd frontend
