@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Locally, PW_CHROME_PATH can point at an installed Chrome instead of a downloaded browser.
 const chrome = process.env.PW_CHROME_PATH;
-const url = "http://localhost:4173/ai-sdlc-orchestrator/";
+const url = "http://localhost:4173/firstpass/";
 
 export default defineConfig({
   testDir: "e2e",
