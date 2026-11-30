@@ -1,4 +1,4 @@
-# PreReviewer
+# FirstPass
 
 PR prep before the human review: agents draft the description, tests and security findings, and you approve. (Formerly AI-Native SDLC Orchestrator; the repo, package and `sdlc-orchestrator` command keep that name.)
 

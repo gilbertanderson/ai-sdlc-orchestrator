@@ -29,7 +29,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: prereviewer-github-bedrock
-      Description: Assumed by PreReviewer's "Record a Bedrock run" workflow on main.
+      Description: Assumed by FirstPass's "Record a Bedrock run" workflow on main.
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
