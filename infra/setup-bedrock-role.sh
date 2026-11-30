@@ -5,7 +5,7 @@
 set -euo pipefail
 
 echo "Downloading the role template..."
-curl -sSfO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/bedrock-github-oidc.yaml
+curl -sSfO https://raw.githubusercontent.com/gilbertanderson/firstpass/main/infra/bedrock-github-oidc.yaml
 
 echo "Checking for an existing GitHub sign-in provider..."
 P=$(aws iam list-open-id-connect-providers \

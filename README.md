@@ -6,7 +6,7 @@ An agentic workflow that prepares pull requests. A planner agent reads a branch'
 
 Built with **LangGraph**, **Claude** (Claude API or AWS Bedrock), **FastAPI**, and **React + TypeScript**.
 
-**Try it:** [gilbertanderson.com/ai-sdlc-orchestrator](https://gilbertanderson.com/ai-sdlc-orchestrator/) replays recorded runs of the real agents in your browser. Watch them work through a branch, then approve, edit or reject the PR yourself and download what they prepared. Nothing is installed and nothing leaves the page.
+**Try it:** [gilbertanderson.com/firstpass](https://gilbertanderson.com/firstpass/) replays recorded runs of the real agents in your browser. Watch them work through a branch, then approve, edit or reject the PR yourself and download what they prepared. Nothing is installed and nothing leaves the page.
 
 ![The browser demo paused for review: agent lanes for the planner, PR summary, test generation and security scan](docs/demo.png)
 
@@ -84,7 +84,7 @@ The **Record a Claude run** workflow records the invoicing sample with Claude an
 2. In AWS CloudShell, create the role that only this repo's `main` branch can assume. Rerunning it later updates the role:
 
    ```bash
-   curl -sO https://raw.githubusercontent.com/gilbertanderson/ai-sdlc-orchestrator/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
+   curl -sO https://raw.githubusercontent.com/gilbertanderson/firstpass/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
    ```
 
 3. Run the workflow from the Actions tab with `providers` set to `both` or `bedrock`. It uses the role in this account by default; set an `AWS_ROLE_ARN` repo variable to point it at another.
@@ -93,7 +93,7 @@ The **Record a Claude run** workflow records the invoicing sample with Claude an
 
 ```bash
 cd frontend
-npm run dev:demo          # the demo with hot reload, at /ai-sdlc-orchestrator/
+npm run dev:demo          # the demo with hot reload, at /firstpass/
 npm run build:demo        # static build in dist-demo/
 npm run e2e               # Playwright: the full visitor flow on desktop and phone
 ```

@@ -31,7 +31,7 @@ function demoContentSecurityPolicy() {
 
 // `--mode demo` builds the browser demo for GitHub Pages: recorded runs, no server.
 export default defineConfig(({ mode }) => ({
-  base: mode === "demo" ? "/ai-sdlc-orchestrator/" : "/",
+  base: mode === "demo" ? "/firstpass/" : "/",
   plugins: mode === "demo" ? [react(), demoContentSecurityPolicy()] : [react()],
   build: { outDir: mode === "demo" ? "dist-demo" : "dist" },
   preview: { port: 4173, strictPort: true },

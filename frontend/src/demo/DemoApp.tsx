@@ -11,7 +11,7 @@ import { ReplayControls, usePlayerState } from "./ReplayControls";
 import { ReplayPlayer } from "./replay";
 import type { Recording, RecordingIndex, RecordingInfo } from "./types";
 
-export const REPO_URL = "https://github.com/gilbertanderson/ai-sdlc-orchestrator";
+export const REPO_URL = "https://github.com/gilbertanderson/firstpass";
 const SITE_URL = "https://gilbertanderson.com/";
 
 const STATUS_LABEL: Record<RunSnapshot["status"], string> = {
