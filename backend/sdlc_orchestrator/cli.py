@@ -110,6 +110,45 @@ def cmd_record(args: argparse.Namespace) -> int:
     return status
 
 
+def cmd_eval(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from .evals import CASES, run_eval
+
+    unknown = [c for c in args.case or [] if c not in CASES]
+    if unknown:
+        print(f"Unknown eval case(s): {', '.join(unknown)}. Choose from {', '.join(CASES)}", file=sys.stderr)
+        return 2
+    result = run_eval(case_ids=args.case)
+    out = Path(args.out_dir) / f"{result['provider']}.json" if args.out_dir else None
+    text = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"Wrote {out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_eval_report(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .evals import load_results, markdown, update_readme
+
+    results = load_results(Path(args.results_dir))
+    if not results:
+        print(f"No results in {args.results_dir}", file=sys.stderr)
+        return 1
+    if args.readme:
+        changed = update_readme(Path(args.readme), results)
+        print(f"{'Updated' if changed else 'Already up to date:'} {args.readme}")
+    else:
+        print(markdown(results))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sdlc-orchestrator", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -139,6 +178,16 @@ def main(argv: list[str] | None = None) -> int:
     rec.add_argument("--out-dir", required=True, help="where the recordings and index.json go")
     rec.add_argument("--golden-dir", help="where to save golden outputs for the frontend tests")
     rec.set_defaults(fn=cmd_record)
+
+    ev = sub.add_parser("eval", help="score each agent on sample branches with known answers")
+    ev.add_argument("--case", action="append", help="case to run; repeat for more (default: all)")
+    ev.add_argument("--out-dir", help="save the result as <provider>.json here (default: print it)")
+    ev.set_defaults(fn=cmd_eval)
+
+    er = sub.add_parser("eval-report", help="print or update the README table from saved eval results")
+    er.add_argument("--results-dir", required=True)
+    er.add_argument("--readme", help="rewrite the eval results section of this README")
+    er.set_defaults(fn=cmd_eval_report)
 
     args = p.parse_args(argv)
     return args.fn(args)
