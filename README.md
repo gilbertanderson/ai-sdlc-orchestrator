@@ -116,6 +116,37 @@ export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5            # any Bedrock 
 
 Other settings: `MAX_TEST_ATTEMPTS` (3), `MAX_TEST_FILES` (3), `TEST_TIMEOUT_S` (60), `RUNS_DIR` (`./runs`).
 
+## Evaluation
+
+FirstPass is scored on sample branches whose right answers are known: which agents the planner should pick, which functions have planted bugs, and which lines have planted security issues. Each case runs through the real graph up to the human review, and the scorer checks what a reviewer would see there. A finding counts as real when it's in the right file within 3 lines of a planted issue, or names its CWE.
+
+<!-- eval-results:start -->
+| Model | Planner picked the right agents | Changed files in the summary | Risk level reasonable | Planted bugs caught | False bug reports | Planted security issues found | Open findings that were real | Generated test files passing | Seconds per run |
+|---|---|---|---|---|---|---|---|---|---|
+| Offline heuristic model (2026-12-02) | 7/7 | 12/12 | 7/7 | 2/3 | 0 | 5/6 | 5/5 | 6/6 | 0.9 |
+
+| Case | What it checks |
+|---|---|
+| `invoicing` | The demo branch: an off-by-one bug with a docstring example, and four issues the rules can see |
+| `clean` | A correct, documented, tested change: nothing should be flagged |
+| `docs` | A README change: only the summary agent should run |
+| `downloads` | A path traversal no rule matches, and a bug its docstring example exposes |
+| `overdue` | A bug described only in words: no docstring example to test against |
+| `placeholders` | A placeholder key and MD5 in a test: rule hits that should be dismissed |
+| `frontend-xss` | A TypeScript-only change with XSS: no Python tests to write |
+<!-- eval-results:end -->
+
+The offline model is the baseline. It only finds what the 12 rules match and what docstring examples prove, so it misses the path traversal and the bug described only in words. Claude's rows show what the model adds on top.
+
+```bash
+cd backend
+sdlc-orchestrator eval --out-dir ../evals/results                      # offline baseline
+LLM_PROVIDER=anthropic sdlc-orchestrator eval --out-dir ../evals/results  # or bedrock
+sdlc-orchestrator eval-report --results-dir ../evals/results --readme ../README.md
+```
+
+The **Evaluate with Claude** workflow does the same from GitHub Actions for the Claude API, Bedrock or both, and opens a PR with the new rows. CI re-runs the offline eval on every push and fails if its scores or this table drift from what's committed. Per-case details are in `evals/results/`.
+
 ## API
 
 | Method | Path | |
@@ -133,7 +164,7 @@ The test agent runs model-written code with your Python interpreter, in a tempor
 ## Tests
 
 ```bash
-cd backend && pytest -q      # diff parsing, rules, offline model, full graph runs, recordings, HTTP and WebSocket API
+cd backend && pytest -q      # diff parsing, rules, offline model, full graph runs, recordings, the offline eval, HTTP and WebSocket API
 cd frontend && npm test      # reducer, agent lanes, review panel, replay player, output parity with Python
 cd frontend && npm run e2e   # the browser demo end to end, with an accessibility scan
 ```
@@ -153,11 +184,13 @@ backend/sdlc_orchestrator/
   cli.py             Command line
   demo.py            Sample repositories
   record.py          Recording runs for the browser demo
+  evals.py           Eval cases with answer keys, scoring and the README table
 frontend/src/        React dashboard
 frontend/src/demo/   Browser demo: replay player, output port, diff view, downloads
 frontend/public/runs Recorded runs the demo replays
+evals/results/       Eval scores per model provider
 ```
 
 ## Status
 
-In active development, with a public browser demo of recorded runs. Next up: posting the description and findings straight to a GitHub pull request, test generation for TypeScript with Vitest, and persisting runs across server restarts.
+In active development, with a public browser demo of recorded runs. Next up: eval rows for Claude on the Claude API and Bedrock, posting the description and findings straight to a GitHub pull request, test generation for TypeScript with Vitest, and persisting runs across server restarts.

@@ -220,7 +220,11 @@ def _write(repo: Path, files: dict[str, str]) -> None:
 
 def make_demo_repo(path: str | Path | None = None, scenario: str = "invoicing") -> Path:
     """Create a repo with `main` and the scenario's feature branch. Returns its path."""
-    spec = get_scenario(scenario)
+    return build_repo(get_scenario(scenario), path)
+
+
+def build_repo(spec: Scenario, path: str | Path | None = None) -> Path:
+    """Create a repo with the shared `main` branch and `spec`'s feature branch."""
     repo = Path(path) if path else Path(tempfile.mkdtemp(prefix="sdlc-demo-"))
     repo.mkdir(parents=True, exist_ok=True)
     subprocess.run(["git", "init", "-q", "-b", spec.base, str(repo)], check=True)

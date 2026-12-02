@@ -1,0 +1,96 @@
+name: Evaluate with Claude
+
+# Runs every eval case with Claude and opens one PR that adds or refreshes each
+# provider's row in the README's results table. Providers run in parallel, one job each:
+#   anthropic: the Claude API, using the ANTHROPIC_API_KEY repository secret.
+#   bedrock:   Amazon Bedrock, using GitHub's OIDC token to assume the role from
+#              infra/bedrock-github-oidc.yaml, so no AWS keys are stored.
+# If one provider fails, the PR still carries the other.
+on:
+  workflow_dispatch:
+    inputs:
+      providers:
+        description: Where Claude runs
+        type: choice
+        options: [both, anthropic, bedrock]
+        default: both
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  eval:
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: ${{ fromJSON(inputs.providers == 'both' && '["anthropic","bedrock"]' || format('["{0}"]', inputs.providers)) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the backend
+        working-directory: backend
+        run: pip install -e ".[dev]"
+      - run: git config --global init.defaultBranch main
+      - if: matrix.provider == 'bedrock'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN || 'arn:aws:iam::357008960538:role/prereviewer-github-bedrock' }}
+          aws-region: us-east-1
+      - name: Run the eval with Claude
+        working-directory: backend
+        env:
+          LLM_PROVIDER: ${{ matrix.provider }}
+          ANTHROPIC_API_KEY: ${{ matrix.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_MODEL: claude-sonnet-5-5
+          BEDROCK_MODEL_ID: us.anthropic.claude-sonnet-5-5
+        run: sdlc-orchestrator eval --out-dir ../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-${{ matrix.provider }}
+          path: out/
+
+  publish:
+    needs: eval
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: eval-*
+          path: results
+      - name: Stop if no provider finished
+        run: |
+          ls results/*/*.json 2>/dev/null || { echo "::error::No provider finished the eval. Check the eval jobs."; exit 1; }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Add the results and refresh the README table
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          cp ../results/*/*.json ../evals/results/
+          sdlc-orchestrator eval-report --results-dir ../evals/results --readme ../README.md
+          git config --global init.defaultBranch main
+          pytest -q tests/test_evals.py
+      - name: Open a PR with the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          added=$(ls results/*/*.json | xargs -n1 basename | sed 's/\.json$//' | paste -sd, -)
+          branch="claude-eval-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add evals/results README.md
+          git commit -m "Add eval results for Claude ($added)"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Add eval results for Claude ($added)" \
+            --body "Run by the Evaluate with Claude workflow (run ${{ github.run_id }}). Per-case details are in evals/results/." \
+            || echo "::notice::Pushed $branch. Open a PR from it to publish the results."

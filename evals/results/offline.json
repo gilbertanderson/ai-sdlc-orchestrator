@@ -1,0 +1,281 @@
+{
+ "format": 1,
+ "provider": "offline",
+ "model": "offline-heuristics",
+ "model_label": "Offline heuristic model",
+ "date": "2026-12-02",
+ "cases": [
+  {
+   "case": "invoicing",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "high",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [
+     "bulk_tier"
+    ],
+    "found": [
+     "bulk_tier"
+    ],
+    "false_alarms": [],
+    "files": 2,
+    "passing": 2
+   },
+   "security": {
+    "planted": [
+     "Hardcoded API key",
+     "Shell command injection",
+     "TLS verification disabled",
+     "SQL injection"
+    ],
+    "found": [
+     "Hardcoded API key",
+     "Shell command injection",
+     "TLS verification disabled",
+     "SQL injection"
+    ],
+    "open_findings": 4,
+    "false_findings": []
+   },
+   "duration_s": 2.35
+  },
+  {
+   "case": "clean",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 3,
+    "covered": 3,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 1,
+    "passing": 1
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 0.8
+  },
+  {
+   "case": "docs",
+   "planner": {
+    "agents": [
+     "summarize"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 1,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 0.01
+  },
+  {
+   "case": "downloads",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "high",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [
+     "split_evenly"
+    ],
+    "found": [
+     "split_evenly"
+    ],
+    "false_alarms": [],
+    "files": 2,
+    "passing": 2
+   },
+   "security": {
+    "planted": [
+     "Path traversal"
+    ],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 2.34
+  },
+  {
+   "case": "overdue",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 1,
+    "risk": "medium",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [
+     "is_overdue"
+    ],
+    "found": [],
+    "false_alarms": [],
+    "files": 1,
+    "passing": 1
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 0.74
+  },
+  {
+   "case": "placeholders",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 0.02
+  },
+  {
+   "case": "frontend-xss",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 1,
+    "risk": "medium",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [
+     "Cross-site scripting"
+    ],
+    "found": [
+     "Cross-site scripting"
+    ],
+    "open_findings": 1,
+    "false_findings": []
+   },
+   "duration_s": 0.01
+  }
+ ],
+ "totals": {
+  "planner": [
+   7,
+   7
+  ],
+  "summary_files": [
+   12,
+   12
+  ],
+  "risk": [
+   7,
+   7
+  ],
+  "bugs_found": [
+   2,
+   3
+  ],
+  "false_bug_alarms": 0,
+  "security_recall": [
+   5,
+   6
+  ],
+  "security_precision": [
+   5,
+   5
+  ],
+  "test_files_passing": [
+   6,
+   6
+  ],
+  "mean_duration_s": 0.9
+ }
+}
