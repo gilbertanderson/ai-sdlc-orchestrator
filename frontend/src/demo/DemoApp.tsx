@@ -102,7 +102,7 @@ export default function DemoApp() {
           <span className="brand__mark" aria-hidden />
           <div>
             <h1>FirstPass</h1>
-            <p className="muted">Live demo · recorded runs</p>
+            <p className="muted">Live demo</p>
           </div>
         </div>
 
@@ -134,8 +134,7 @@ export default function DemoApp() {
 
       <main className="main">
         <p className="banner" role="note">
-          <strong>Demo:</strong> recordings of real runs of the agents, replayed in your browser. Your review is handled
-          here too, and nothing leaves this page.
+          Recordings of real agent runs, replayed in your browser. Nothing leaves this page.
         </p>
         {error && (
           <p className="error" role="alert">
@@ -146,15 +145,12 @@ export default function DemoApp() {
         {!run && (
           <section className="intro" aria-labelledby="intro-title">
             <h2 id="intro-title">Agentic PR preparation with a human in the loop</h2>
-            <p>
-              A planner reads a branch's diff and sends work to three agents: one writes the PR description, one generates
-              and runs unit tests, and one scans the change for security issues. You watch their reasoning as they work,
-              then approve, edit or reject the result before anything is written.
-            </p>
-            <p className="muted">
-              Each run here was recorded from the code in the repo and replays at reading pace. The review at the end is
-              yours: edit the title, dismiss findings, then download what the agents prepared.
-            </p>
+            <ol className="steps">
+              <li>A planner reads a branch's diff and picks the agents it needs.</li>
+              <li>They write the PR description, generate and run unit tests, and scan for security issues.</li>
+              <li>You review, edit or reject the result, then download what they prepared.</li>
+            </ol>
+            <p className="muted">Each run here was recorded from the code in the repo and replays at reading pace.</p>
             {featured && (
               <button type="button" className="btn btn--primary intro__start" disabled={loading !== null} onClick={() => open(featured)}>
                 Watch a run: {featured.title.charAt(0).toLowerCase() + featured.title.slice(1)}

@@ -20,24 +20,23 @@ export function AgentLanes({ run }: { run: RunSnapshot }) {
         const events = run.events.filter((e) => e.agent === lane.agent);
         const state = laneState(events, planned, lane.planKey, active, failed);
         const label = state === "idle" && failed ? "not run" : state;
+        const latest = events.at(-1)?.message ?? (state === "skipped" ? "Not needed for this diff" : failed ? "Didn't run because the run stopped" : lane.blurb);
         return (
           <section key={lane.agent} className={`lane lane--${state}`} aria-label={lane.label}>
-            <header className="lane__head">
-              <StatusIcon state={state} />
-              <div>
+            <details className="lane__details" open={state === "stopped" || undefined}>
+              <summary className="lane__head" title={lane.blurb}>
+                <StatusIcon state={state} />
                 <h3>{lane.label}</h3>
-                <p>{lane.blurb}</p>
-              </div>
-              <span className="lane__state">{label}</span>
-            </header>
-            {state === "working" && <div className="lane__bar" aria-hidden />}
-            <ol className="lane__events">
-              {events.map((e, i) => (
-                <EventItem key={i} e={e} />
-              ))}
-              {state === "skipped" && <li className="muted">Not needed for this diff</li>}
-              {state === "idle" && failed && <li className="muted">Didn't run because the run stopped</li>}
-            </ol>
+                <span className="lane__latest">{latest}</span>
+                <span className="lane__state">{label}</span>
+              </summary>
+              <ol className="lane__events">
+                {events.map((e, i) => (
+                  <EventItem key={i} e={e} />
+                ))}
+                {events.length === 0 && <li className="muted">{lane.blurb}</li>}
+              </ol>
+            </details>
           </section>
         );
       })}
