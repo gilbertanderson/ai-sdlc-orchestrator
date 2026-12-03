@@ -194,3 +194,7 @@ evals/results/       Eval scores per model provider
 ## Status
 
 In active development, with a public browser demo of recorded runs. Next up: eval rows for Claude on the Claude API and Bedrock, posting the description and findings straight to a GitHub pull request, test generation for TypeScript with Vitest, and persisting runs across server restarts.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
