@@ -51,6 +51,12 @@
   --plan: #6cb2ff;
   --observe: #8bb4ff;
   --execute: #c4b5fd;
+  --badge-ok-bg: #0e2a1c;
+  --badge-ok-fg: #8ee7b5;
+  --badge-warn-bg: #3a2c08;
+  --badge-warn-fg: #f6d98a;
+  --badge-plan-bg: #12304f;
+  --badge-plan-fg: #c5e0ff;
   --display: "Space Grotesk", Inter, system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", Menlo, monospace;
   color-scheme: dark;
@@ -76,11 +82,18 @@
     --plan: #0b63ce;
     --observe: #1849a9;
     --execute: #6941c6;
+    --badge-ok-bg: #d1fae5;
+    --badge-ok-fg: #065f46;
+    --badge-warn-bg: #fef3c7;
+    --badge-warn-fg: #92400e;
+    --badge-plan-bg: #dbeafe;
+    --badge-plan-fg: #1e3a8a;
     color-scheme: light;
   }
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 h1, h2, h3 { margin: 0; font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; }
 h1 { font-size: 15px; }
@@ -164,11 +177,11 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .event { font-size: 12.5px; }
 .event__msg { word-break: break-word; }
 .phase { display: inline-block; font: 600 10px/1 var(--mono); text-transform: uppercase; padding: 3px 5px; border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
-.phase--plan { background: color-mix(in srgb, var(--plan) 18%, transparent); color: var(--plan); }
+.phase--plan { background: var(--badge-plan-bg); color: var(--badge-plan-fg); }
 .phase--observe { background: color-mix(in srgb, var(--observe) 18%, transparent); color: var(--observe); }
 .phase--execute { background: color-mix(in srgb, var(--execute) 18%, transparent); color: var(--execute); }
-.phase--done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.phase--review { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.phase--done { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
+.phase--review { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
 .phase--error { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad-ink); }
 
 /* panels */
@@ -183,7 +196,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .changes { margin: 0; padding-left: 18px; color: var(--muted); }
 .risk { font-weight: 600; text-transform: capitalize; padding: 2px 8px; border-radius: 999px; font-size: 12px; margin-right: 6px; }
 .risk--low { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
-.risk--medium { background: color-mix(in srgb, var(--warn) 20%, transparent); color: var(--warn); }
+.risk--medium { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
 .risk--high { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad-ink); }
 
 .findings, .tests, .files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -196,7 +209,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
 .sev { font: 600 10px/1 var(--mono); text-transform: uppercase; padding: 4px 6px; border-radius: 4px; }
 .sev--critical { background: var(--crit); color: white; }
 .sev--high { background: color-mix(in srgb, var(--bad) 25%, transparent); color: var(--bad-ink); }
-.sev--medium { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+.sev--medium { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
 .sev--low { background: var(--line); color: var(--muted); }
 .hint { font-size: 12px; color: var(--muted); }
 .tests li { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
@@ -267,7 +280,7 @@ a.btn { display: inline-block; text-align: center; text-decoration: none; }
 .dfile { margin-top: 14px; }
 .dfile__head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
 .dstatus { font: 600 10px/1 var(--mono); text-transform: uppercase; padding: 3px 5px; border-radius: 4px; background: var(--line); color: var(--muted); }
-.dstatus--added { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.dstatus--added { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
 .dstatus--deleted { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad); }
 .dlines { margin-top: 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow-x: auto; padding: 6px 0; font: 12px/1.6 var(--mono); max-height: 520px; overflow-y: auto; }
 .dl { display: grid; grid-template-columns: 3.4em 1.6em 1fr; min-width: max-content; }
