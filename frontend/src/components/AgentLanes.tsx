@@ -1,4 +1,6 @@
 import type { AgentEvent, RunSnapshot } from "../types";
+import { laneState, plannedAgents } from "./progress";
+import { StatusIcon } from "./RunProgress";
 
 const LANES = [
   { agent: "planner", label: "Planner", blurb: "Reads the diff and picks agents", planKey: null },
@@ -7,18 +9,8 @@ const LANES = [
   { agent: "security", label: "Security scan", blurb: "Rules, then model review", planKey: "security" },
 ] as const;
 
-type LaneState = "idle" | "working" | "done" | "skipped";
-
-function laneState(events: AgentEvent[], planned: string[] | null, planKey: string | null, runActive: boolean): LaneState {
-  if (planKey && planned && !planned.includes(planKey)) return "skipped";
-  if (events.some((e) => e.phase === "done") || (planKey === null && planned)) return "done";
-  if (events.length === 0) return runActive ? "idle" : "skipped";
-  return runActive ? "working" : "done";
-}
-
 export function AgentLanes({ run }: { run: RunSnapshot }) {
-  const planEvent = run.events.find((e) => e.agent === "planner" && e.phase === "plan" && Array.isArray(e.data.agents));
-  const planned = (planEvent?.data.agents as string[] | undefined) ?? null;
+  const planned = plannedAgents(run);
   const active = run.status === "running";
 
   return (
@@ -29,13 +21,14 @@ export function AgentLanes({ run }: { run: RunSnapshot }) {
         return (
           <section key={lane.agent} className={`lane lane--${state}`} aria-label={lane.label}>
             <header className="lane__head">
-              <span className={`dot dot--${state}`} aria-hidden />
+              <StatusIcon state={state} />
               <div>
                 <h3>{lane.label}</h3>
                 <p>{lane.blurb}</p>
               </div>
               <span className="lane__state">{state}</span>
             </header>
+            {state === "working" && <div className="lane__bar" aria-hidden />}
             <ol className="lane__events">
               {events.map((e, i) => (
                 <EventItem key={i} e={e} />

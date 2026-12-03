@@ -4,6 +4,7 @@ import { api, type RunListItem } from "./api";
 import { AgentLanes } from "./components/AgentLanes";
 import { ReportPanel } from "./components/ReportPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
+import { RunProgress } from "./components/RunProgress";
 import { serverSource } from "./transport";
 import type { RunSnapshot } from "./types";
 import { useRun } from "./useRun";
@@ -137,6 +138,7 @@ export default function App() {
               </div>
               <span className={`status status--${run.status}`}>{STATUS_LABEL[run.status]}</span>
             </header>
+            <RunProgress run={run} />
             {notice && <p className="error">{notice}</p>}
             {run.error && <p className="error">{run.error}</p>}
             <AgentLanes run={run} />

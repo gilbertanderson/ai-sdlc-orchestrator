@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AgentLanes } from "../components/AgentLanes";
 import { ReportPanel } from "../components/ReportPanel";
 import { ReviewPanel } from "../components/ReviewPanel";
+import { RunProgress } from "../components/RunProgress";
 import type { RunSnapshot } from "../types";
 import { useRun } from "../useRun";
 import { DiffView } from "./DiffView";
@@ -177,6 +178,7 @@ export default function DemoApp() {
               </div>
               <span className={`status status--${run.status}`}>{STATUS_LABEL[run.status]}</span>
             </header>
+            <RunProgress run={run} fraction={state.total ? state.position / state.total : undefined} paused={state.paused} />
             <ReplayControls player={player} state={state} />
             {run.status === "awaiting_review" && (
               <button
