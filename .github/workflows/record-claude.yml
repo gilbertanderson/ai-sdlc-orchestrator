@@ -36,10 +36,14 @@ jobs:
       - name: Install the backend
         working-directory: backend
         run: pip install -e ".[dev]"
+      - if: matrix.provider == 'bedrock' && vars.AWS_ROLE_ARN == ''
+        run: |
+          echo "::error::Set the AWS_ROLE_ARN repository variable to the role from infra/setup-bedrock-role.sh."
+          exit 1
       - if: matrix.provider == 'bedrock'
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN || 'arn:aws:iam::357008960538:role/prereviewer-github-bedrock' }}
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: us-east-1
       - name: Record the invoicing run with Claude
         working-directory: backend
@@ -47,7 +51,7 @@ jobs:
           LLM_PROVIDER: ${{ matrix.provider }}
           ANTHROPIC_API_KEY: ${{ matrix.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
           ANTHROPIC_MODEL: claude-sonnet-5-5
-          BEDROCK_MODEL_ID: us.anthropic.claude-sonnet-5-5
+          BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-5-5' }}
         run: >-
           sdlc-orchestrator record --scenario invoicing
           --out-dir ../out/runs --golden-dir ../out/golden

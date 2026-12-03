@@ -13,14 +13,14 @@ P=$(aws iam list-open-id-connect-providers \
   --output text)
 # If this stack created that provider, keep letting the stack manage it; passing it
 # in as "existing" would make CloudFormation delete it.
-OWN=$(aws cloudformation describe-stack-resources --region us-east-1 --stack-name prereviewer-github-bedrock \
+OWN=$(aws cloudformation describe-stack-resources --region us-east-1 --stack-name firstpass-github-bedrock \
   --logical-resource-id GitHubProvider --query "StackResources[0].PhysicalResourceId" --output text 2>/dev/null || true)
 if [ "$P" = "$OWN" ] || [ "$P" = "None" ]; then P=""; fi
 
 echo "Creating the role (about a minute)..."
 aws cloudformation deploy \
   --region us-east-1 \
-  --stack-name prereviewer-github-bedrock \
+  --stack-name firstpass-github-bedrock \
   --template-file bedrock-github-oidc.yaml \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides ExistingProviderArn="$P"
@@ -29,6 +29,6 @@ echo
 echo "Done. Role ARN:"
 aws cloudformation describe-stacks \
   --region us-east-1 \
-  --stack-name prereviewer-github-bedrock \
+  --stack-name firstpass-github-bedrock \
   --query "Stacks[0].Outputs[0].OutputValue" \
   --output text
