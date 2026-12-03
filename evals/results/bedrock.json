@@ -1,0 +1,296 @@
+{
+ "format": 1,
+ "provider": "bedrock",
+ "model": "bedrock:us.anthropic.claude-sonnet-4-6",
+ "model_label": "Claude Sonnet 4.6 on Amazon Bedrock",
+ "date": "2026-12-03",
+ "cases": [
+  {
+   "case": "invoicing",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "high",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [
+     "bulk_tier"
+    ],
+    "found": [
+     "bulk_tier"
+    ],
+    "false_alarms": [
+     "find_customer uses Python string formatting to build the SQL query instead of parameterised queries, making it vulnerable to SQL injection attacks.",
+     "upload uses subprocess.run with shell=True and an unsanitised invoice_path, creating a command-injection vulnerability.",
+     "upload uses ssl._create_unverified_context(), disabling TLS certificate verification."
+    ],
+    "files": 2,
+    "passing": 2
+   },
+   "security": {
+    "planted": [
+     "Hardcoded API key",
+     "Shell command injection",
+     "TLS verification disabled",
+     "SQL injection"
+    ],
+    "found": [
+     "Hardcoded API key",
+     "Shell command injection",
+     "TLS verification disabled",
+     "SQL injection"
+    ],
+    "open_findings": 6,
+    "false_findings": [
+     "TLS verification disabled (invoices/export.py:18)",
+     "Customer name URL-injected into query string without encoding (invoices/export.py:14)"
+    ]
+   },
+   "duration_s": 38.67
+  },
+  {
+   "case": "clean",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 3,
+    "covered": 3,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 1,
+    "passing": 1
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 19.28
+  },
+  {
+   "case": "docs",
+   "planner": {
+    "agents": [
+     "summarize"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 1,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 6.77
+  },
+  {
+   "case": "downloads",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "high",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [
+     "split_evenly"
+    ],
+    "found": [],
+    "false_alarms": [
+     "invoice_path does not sanitize path traversal (../../) or absolute filenames, allowing escape from INVOICE_DIR",
+     "The implementation uses `round(total / parts, 2)` and returns `[share] * parts`, meaning every part is identical. For non-divisible totals (e.g., 10/3), this produces [3.33, 3.33, 3.33] instead of [3.34, 3.33, 3.33], so the parts do not sum to the original total."
+    ],
+    "files": 2,
+    "passing": 2
+   },
+   "security": {
+    "planted": [
+     "Path traversal"
+    ],
+    "found": [
+     "Path traversal"
+    ],
+    "open_findings": 3,
+    "false_findings": [
+     "Missing Authorization Check Before Serving Invoice (invoices/download.py:13)",
+     "Floating-Point Arithmetic Used for Currency Splitting (invoices/payments.py:14)"
+    ]
+   },
+   "duration_s": 53.88
+  },
+  {
+   "case": "overdue",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 1,
+    "risk": "low",
+    "risk_ok": false
+   },
+   "tests": {
+    "planted_bugs": [
+     "is_overdue"
+    ],
+    "found": [
+     "is_overdue"
+    ],
+    "false_alarms": [],
+    "files": 1,
+    "passing": 1
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 37.16
+  },
+  {
+   "case": "placeholders",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize",
+     "tests"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 2,
+    "covered": 2,
+    "risk": "low",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [],
+    "found": [],
+    "open_findings": 0,
+    "false_findings": []
+   },
+   "duration_s": 11.9
+  },
+  {
+   "case": "frontend-xss",
+   "planner": {
+    "agents": [
+     "security",
+     "summarize"
+    ],
+    "ok": true
+   },
+   "summary": {
+    "files": 1,
+    "covered": 0,
+    "risk": "high",
+    "risk_ok": true
+   },
+   "tests": {
+    "planted_bugs": [],
+    "found": [],
+    "false_alarms": [],
+    "files": 0,
+    "passing": 0
+   },
+   "security": {
+    "planted": [
+     "Cross-site scripting"
+    ],
+    "found": [
+     "Cross-site scripting"
+    ],
+    "open_findings": 1,
+    "false_findings": []
+   },
+   "duration_s": 12.21
+  }
+ ],
+ "totals": {
+  "planner": [
+   7,
+   7
+  ],
+  "summary_files": [
+   11,
+   12
+  ],
+  "risk": [
+   6,
+   7
+  ],
+  "bugs_found": [
+   2,
+   3
+  ],
+  "false_bug_alarms": 5,
+  "security_recall": [
+   6,
+   6
+  ],
+  "security_precision": [
+   6,
+   10
+  ],
+  "test_files_passing": [
+   6,
+   6
+  ],
+  "mean_duration_s": 25.7
+ }
+}

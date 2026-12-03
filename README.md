@@ -124,6 +124,7 @@ FirstPass is scored on sample branches whose right answers are known: which agen
 | Model | Planner picked the right agents | Changed files in the summary | Risk level reasonable | Planted bugs caught | False bug reports | Planted security issues found | Open findings that were real | Generated test files passing | Seconds per run |
 |---|---|---|---|---|---|---|---|---|---|
 | Offline heuristic model (2026-12-02) | 7/7 | 12/12 | 7/7 | 2/3 | 0 | 5/6 | 5/5 | 6/6 | 0.9 |
+| Claude Sonnet 4.6 on Amazon Bedrock (2026-12-03) | 7/7 | 11/12 | 6/7 | 2/3 | 5 | 6/6 | 6/10 | 6/6 | 25.7 |
 
 | Case | What it checks |
 |---|---|
