@@ -19,9 +19,12 @@ test("a visitor replays a run, reviews it and downloads the PR description", asy
   await expect(page).toHaveURL(/\?run=invoicing$/);
   await expect(page.getByText("Agents working")).toBeVisible();
   await expect(page.getByRole("region", { name: "Planner" })).toContainText("Reading the diff");
+  const progress = page.getByRole("progressbar", { name: "Run progress" });
+  await expect(progress).toHaveAttribute("aria-valuetext", /^\d+%: (Planning|Agents working)/);
 
   await page.getByRole("button", { name: "Skip to review" }).click();
   await expect(page.getByText("Needs your review")).toBeVisible();
+  await expect(progress).toHaveAttribute("aria-valuetext", /: Waiting for your review$/);
   await page.getByText("The diff under review").click();
   await expect(page.getByText("4 findings marked")).toBeVisible();
   await noA11yViolations(page);
@@ -34,6 +37,7 @@ test("a visitor replays a run, reviews it and downloads the PR description", asy
 
   const result = page.getByRole("region", { name: "Result" });
   await expect(result.getByRole("heading", { name: "Approved" })).toBeFocused();
+  await expect(progress).toHaveAttribute("aria-valuetext", "100%: Finished");
   const pr = result.getByRole("region", { name: "PR description" });
   await expect(pr.getByRole("heading", { name: "Discounts and invoice export" })).toBeVisible();
   await expect(pr.getByRole("table")).not.toContainText("Hardcoded password");

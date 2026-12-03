@@ -39,10 +39,7 @@ export function ReplayControls({ player, state }: { player: ReplayPlayer; state:
       <button type="button" className="btn btn--small btn--ghost" onClick={() => player.restart()}>
         Restart
       </button>
-      <div className="controls__progress">
-        <progress max={state.total} value={state.position} aria-label="Replay progress" />
-        <span className="muted">{label}</span>
-      </div>
+      <span className="controls__progress muted">{label}</span>
     </div>
   );
 }
