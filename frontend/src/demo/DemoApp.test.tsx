@@ -40,7 +40,9 @@ describe("DemoApp", () => {
     render(<DemoApp />);
     await flush();
     const index = byName["index.json"] as RecordingIndex;
-    expect(screen.getAllByRole("button", { name: new RegExp(index.runs[0].title, "i") })).toHaveLength(2);
+    // The "Watch a run" button, plus one list entry per recording of that scenario (offline, Claude API, Bedrock).
+    const sameTitle = index.runs.filter((r) => r.title === index.runs[0].title).length;
+    expect(screen.getAllByRole("button", { name: new RegExp(index.runs[0].title, "i") })).toHaveLength(1 + sameTitle);
 
     fireEvent.click(screen.getByRole("button", { name: /^Watch a run/ }));
     await flush();
