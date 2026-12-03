@@ -59,12 +59,15 @@ export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: P
               <span className={`risk risk--${s.risk}`}>{s.risk} risk</span> {s.risk_reasons?.join("; ")}
             </p>
           )}
-          {s.changes && (
-            <ul className="changes">
-              {s.changes.map((c) => (
-                <li key={c}>{withCode(c)}</li>
-              ))}
-            </ul>
+          {s.changes && s.changes.length > 0 && (
+            <details className="quiet">
+              <summary>What changed ({s.changes.length})</summary>
+              <ul className="changes">
+                {s.changes.map((c) => (
+                  <li key={c}>{withCode(c)}</li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
       )}
@@ -95,29 +98,33 @@ export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: P
       </ul>
       {payload.findings.length > 0 && <p className="hint">Check a finding to dismiss it as a false positive.</p>}
 
-      <h3>Generated tests</h3>
-      {payload.tests.length === 0 && <p className="muted">No tests were generated for this diff.</p>}
-      <ul className="tests">
-        {payload.tests.map((t) => (
-          <li key={t.test_path}>
-            <span className={`tstatus tstatus--${t.status}`}>{t.status.replace("_", " ")}</span>
-            <code>{t.test_path}</code>
-            <span className="muted">
-              {Object.entries(t.counts ?? {})
-                .map(([k, v]) => `${v} ${k}`)
-                .join(", ")}{" "}
-              · {t.attempts} attempt{t.attempts === 1 ? "" : "s"}
-            </span>
-            {t.suspected_bugs && t.suspected_bugs.length > 0 && (
-              <p className="bug">Suspected bug in the code: {t.suspected_bugs.join(", ")}</p>
-            )}
-            <details>
-              <summary>View test file</summary>
-              <pre>{t.code}</pre>
-            </details>
-          </li>
-        ))}
-      </ul>
+      <details className="quiet tests-box">
+        <summary>
+          Generated tests ({passing.length} of {payload.tests.length} passing)
+        </summary>
+        {payload.tests.length === 0 && <p className="muted">No tests were generated for this diff.</p>}
+          <ul className="tests">
+            {payload.tests.map((t) => (
+              <li key={t.test_path}>
+                <span className={`tstatus tstatus--${t.status}`}>{t.status.replace("_", " ")}</span>
+                <code>{t.test_path}</code>
+                <span className="muted">
+                  {Object.entries(t.counts ?? {})
+                    .map(([k, v]) => `${v} ${k}`)
+                    .join(", ")}{" "}
+                  · {t.attempts} attempt{t.attempts === 1 ? "" : "s"}
+                </span>
+                {t.suspected_bugs && t.suspected_bugs.length > 0 && (
+                  <p className="bug">Suspected bug in the code: {t.suspected_bugs.join(", ")}</p>
+                )}
+                <details>
+                  <summary>View test file</summary>
+                  <pre>{t.code}</pre>
+                </details>
+              </li>
+            ))}
+          </ul>
+      </details>
       {passing.length > 0 && (
         <div className="toggles">
           <label>
