@@ -27,6 +27,9 @@ class Settings:
     xai_model: str = field(default_factory=lambda: os.getenv("XAI_MODEL", "grok-4.7"))
     gemini_model: str = field(default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash"))
     aws_region: str = field(default_factory=lambda: os.getenv("AWS_REGION", "us-east-1"))
+    # Per-run limits on model use, so a loop or a huge diff can't run up a bill. 0 turns a limit off.
+    max_model_calls: int = field(default_factory=lambda: int(os.getenv("MAX_MODEL_CALLS", "40")))
+    max_input_chars: int = field(default_factory=lambda: int(os.getenv("MAX_INPUT_CHARS", "400000")))
     max_test_attempts: int = field(default_factory=lambda: int(os.getenv("MAX_TEST_ATTEMPTS", "3")))
     max_test_files: int = field(default_factory=lambda: int(os.getenv("MAX_TEST_FILES", "3")))
     test_timeout_s: int = field(default_factory=lambda: int(os.getenv("TEST_TIMEOUT_S", "60")))

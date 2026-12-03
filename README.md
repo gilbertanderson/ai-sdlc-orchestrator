@@ -119,6 +119,10 @@ export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5            # any Bedrock 
 
 Other settings: `MAX_TEST_ATTEMPTS` (3), `MAX_TEST_FILES` (3), `TEST_TIMEOUT_S` (60), `RUNS_DIR` (`./runs`).
 
+Each run also has a model-use limit so a retry loop or a huge diff can't run up a bill: `MAX_MODEL_CALLS` (40 calls) and `MAX_INPUT_CHARS` (400,000 characters of prompts). A normal demo run uses fewer than 10 calls. A run that hits a limit stops with a message saying so, and can be retried. Set either to 0 to turn it off.
+
+`sdlc-orchestrator check` sends a one-line prompt to every provider that has a key set and prints which work, so a dead key or an empty account shows up before a run needs it. The **Check model providers** workflow does the same with the keys saved as repository secrets, and only runs when you start it.
+
 ### Changing the model or key from the dashboard
 
 When a key expires, an account runs out of credit or Bedrock access is turned off, the run stops with a panel that says which provider failed and why (bad key, no credit, no access, unknown model ID, rate limited, unreachable) and what to do about it. Pick a provider, change the model ID or paste a new key, and FirstPass sends a one-line test prompt before switching, so a bad choice is reported in the form instead of failing the next run. If the test passes, the failed run starts again on the new model. The same form is behind **Change model or API key** in the sidebar, and it opens on its own if the configured provider can't start (for example, `LLM_PROVIDER=xai` with no key), because the server now starts anyway.

@@ -19,6 +19,7 @@ import json
 import os
 import re
 import textwrap
+import threading
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Iterable, Protocol
@@ -549,6 +550,7 @@ _HINTS = {
     "rate": "The provider is rate limiting this key. Wait a minute and retry, or pick another model.",
     "reply": "The model answered, but not in the JSON format FirstPass needs. Retry, or pick another model.",
     "network": "FirstPass couldn't reach the provider. Check the connection and retry.",
+    "limit": "The run hit its model-use limit, which exists to stop a loop or a huge diff from running up a bill. Retry, or raise MAX_MODEL_CALLS or MAX_INPUT_CHARS.",
     "other": "The model call failed. Retry, or pick another model.",
 }
 
@@ -647,8 +649,32 @@ class ModelSwitch:
     a `ModelError`.
     """
 
-    def __init__(self, llm: Any, source: str = "environment"):
+    def __init__(self, llm: Any, source: str = "environment", max_calls: int = 0, max_chars: int = 0):
         self._llm, self.source = llm, source
+        self.max_calls, self.max_chars = max_calls, max_chars
+        self._usage: dict[str, list[int]] = {}  # run id -> [calls, prompt characters]
+        self._lock = threading.Lock()
+
+    def usage(self, run_id: str) -> dict[str, int]:
+        calls, chars = self._usage.get(run_id, [0, 0])
+        return {"calls": calls, "chars": chars}
+
+    def _charge(self, run_id: str | None, system: str, user: str) -> None:
+        """Count a call against its run and refuse it once the run is over its limits."""
+        if not run_id:
+            return
+        with self._lock:
+            if len(self._usage) > 500:  # old runs are long finished; keep memory bounded
+                for old in list(self._usage)[:250]:
+                    del self._usage[old]
+            used = self._usage.setdefault(run_id, [0, 0])
+            size = len(system) + len(user)
+            if self.max_calls and used[0] >= self.max_calls:
+                raise ModelError("limit", self._llm.name, f"This run already made {used[0]} model calls, its limit.")
+            if self.max_chars and used[1] + size > self.max_chars:
+                raise ModelError("limit", self._llm.name, f"This run would send more than {self.max_chars:,} characters of prompts to the model, its limit.")
+            used[0] += 1
+            used[1] += size
 
     @property
     def current(self) -> Any:
@@ -663,6 +689,7 @@ class ModelSwitch:
 
     def run(self, task: str, system: str, user: str, context: dict[str, Any]) -> dict[str, Any]:
         llm = self._llm
+        self._charge(context.get("run_id"), system, user)
         try:
             return llm.run(task, system, user, context)
         except ModelError:

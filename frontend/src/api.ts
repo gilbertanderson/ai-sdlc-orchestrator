@@ -5,6 +5,7 @@ export interface RunListItem {
   status: RunSnapshot["status"];
   created: number;
   request: RunSnapshot["request"];
+  model?: string;
 }
 
 /** An API failure. `problem` is set when the server explains a model failure. */

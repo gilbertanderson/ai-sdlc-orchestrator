@@ -147,26 +147,64 @@ export function ModelSettings({
   );
 }
 
-/** Shown in place of the run when it failed because the model couldn't be used. */
-export function ModelProblemPanel({
+/**
+ * Shown when a run fails. A model problem gets its explanation and the model form; any
+ * failure can be retried as it is, or with another model.
+ */
+export function RunFailedPanel({
+  error,
   problem,
   status,
-  onFixed,
+  onRetry,
 }: {
-  problem: ModelProblem;
+  error: string | null;
+  problem: ModelProblem | null;
   status: ModelStatus | null;
-  onFixed: (status: ModelStatus) => Promise<void>;
+  /** Start the run again; `next` is the model just switched to, if any. */
+  onRetry: (next?: ModelStatus) => Promise<void>;
 }) {
   const id = useId();
+  const [changing, setChanging] = useState(problem !== null && problem.kind !== "rate" && problem.kind !== "network" && problem.kind !== "limit");
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
+
+  const retry = async () => {
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      await onRetry();
+    } catch (e) {
+      setRetryError((e as Error).message);
+      setRetrying(false);
+    }
+  };
+
   return (
     <section className="modelfix" aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>The run stopped because {problem.provider} couldn't be used</h3>
-      <p className="modelfix__message">{problem.message}</p>
-      <p className="muted">{problem.hint}</p>
-      {status ? (
-        <ModelSettings status={status} onSaved={onFixed} submitLabel="Test, switch and retry the run" />
-      ) : (
-        <p className="muted">Loading model options…</p>
+      <h3 id={`${id}-title`}>{problem ? `The run stopped because ${problem.provider} couldn't be used` : "The run failed"}</h3>
+      <p className="modelfix__message">{problem ? problem.message : error ?? "Something went wrong."}</p>
+      {problem && <p className="muted">{problem.hint}</p>}
+      <div className="modelfix__actions">
+        <button className="btn" onClick={retry} disabled={retrying}>
+          {retrying ? "Starting…" : "Retry with the same model"}
+        </button>
+        <button className="btn btn--ghost" aria-expanded={changing} aria-controls={`${id}-form`} onClick={() => setChanging((c) => !c)}>
+          {changing ? "Keep the same model" : "Retry with another model"}
+        </button>
+      </div>
+      {retryError && (
+        <p role="alert" className="error">
+          {retryError}
+        </p>
+      )}
+      {changing && (
+        <div id={`${id}-form`}>
+          {status ? (
+            <ModelSettings status={status} onSaved={(next) => onRetry(next)} submitLabel="Test, switch and retry the run" />
+          ) : (
+            <p className="muted">Loading model options…</p>
+          )}
+        </div>
       )}
     </section>
   );

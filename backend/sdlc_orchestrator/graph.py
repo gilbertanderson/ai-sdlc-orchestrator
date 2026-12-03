@@ -74,6 +74,11 @@ def build_graph(llm: LLM | None = None, settings: Settings | None = None, checkp
     settings = settings or get_settings()
     llm = llm or get_llm(settings)
 
+    def ask(state: RunState, task: str, system: str, user: str, ctx: dict) -> dict:
+        # The run id rides along so a per-run call limit can find its run. It is added here,
+        # after the prompt is built, so prompts and recordings are unchanged.
+        return llm.run(task, system, user, {**ctx, "run_id": state["run_id"]})
+
     # ------------------------------------------------------------------ observe
     def observe_diff(state: RunState) -> dict:
         emit("planner", "observe", "Reading the diff")
@@ -114,7 +119,7 @@ def build_graph(llm: LLM | None = None, settings: Settings | None = None, checkp
             "commits": state.get("commits", []),
         }
         emit("planner", "plan", f"Choosing agents with {llm.name}")
-        result = llm.run("plan", prompts.PLANNER, "Diff overview:\n" + json.dumps(ctx, indent=1), ctx)
+        result = ask(state, "plan", prompts.PLANNER, "Diff overview:\n" + json.dumps(ctx, indent=1), ctx)
         agents = [a for a in result.get("agents", []) if a in {"summarize", "tests", "security"}]
         if "summarize" not in agents:
             agents.insert(0, "summarize")
@@ -145,7 +150,7 @@ def build_graph(llm: LLM | None = None, settings: Settings | None = None, checkp
         }
         user = "Commits:\n" + "\n".join(ctx["commits"] or ["(none)"]) + "\n\nDiff:\n" + _diff_for_prompt(state["diff"])
         emit("summarizer", "execute", "Drafting the PR title, description and risk assessment")
-        result = llm.run("summarize", prompts.SUMMARIZER, user, ctx)
+        result = ask(state, "summarize", prompts.SUMMARIZER, user, ctx)
         emit("summarizer", "done", result.get("reasoning", ""), title=result.get("title"), risk=result.get("risk"))
         return {"summary": result}
 
@@ -205,7 +210,7 @@ def build_graph(llm: LLM | None = None, settings: Settings | None = None, checkp
             if retry:
                 user += f"\n\nYour previous test file:\n```python\n{j['code']}\n```\n\npytest output:\n```\n{j['output'][-4000:]}\n```"
             emit("tests", "execute", ("Rewriting" if retry else "Writing") + f" tests for {j['file']} (attempt {j['attempts'] + 1})")
-            result = llm.run("write_tests", prompts.TEST_WRITER, user, ctx)
+            result = ask(state, "write_tests", prompts.TEST_WRITER, user, ctx)
             j["code"] = result.get("test_code", "")
             j["attempts"] += 1
             j["suspected_bugs"] = result.get("suspected_bugs", [])
@@ -270,7 +275,7 @@ def build_graph(llm: LLM | None = None, settings: Settings | None = None, checkp
             "Candidate findings:\n" + json.dumps(candidates, indent=1)
             + "\n\nPatch (added lines are prefixed with +):\n" + _diff_for_prompt(state["diff"])
         )
-        result = llm.run("security_review", prompts.SECURITY, user, ctx)
+        result = ask(state, "security_review", prompts.SECURITY, user, ctx)
         by_id = {c["id"]: dict(c) for c in candidates}
         final: list[dict] = []
         for conf in result.get("confirmed", []):

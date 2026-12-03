@@ -329,3 +329,85 @@ def test_get_llm_still_builds_fallback_chains(monkeypatch):
     chain = get_llm(replace(Settings(), llm_provider="offline", llm_fallback="openai"))
     assert isinstance(chain, FallbackLLM)
     assert chain.fallback.name.startswith("openai:")
+
+
+# ---------------------------------------------------------------- per-run limits and labels
+
+
+def test_call_limit_stops_a_run_and_is_counted_per_run():
+    calls = []
+
+    class Counting:
+        name = "offline-heuristics"
+
+        def run(self, task, system, user, context):
+            calls.append(context.get("run_id"))
+            return {}
+
+    switch = ModelSwitch(Counting(), max_calls=3)
+    for _ in range(3):
+        switch.run("plan", "s", "u", {"run_id": "a"})
+    with pytest.raises(ModelError) as info:
+        switch.run("plan", "s", "u", {"run_id": "a"})
+    assert info.value.kind == "limit" and "limit" in info.value.hint
+    switch.run("plan", "s", "u", {"run_id": "b"})  # another run has its own budget
+    switch.run("plan", "s", "u", {})  # calls with no run (the eval harness) are not limited
+    assert switch.usage("a") == {"calls": 3, "chars": 6} and len(calls) == 5
+
+
+def test_size_limit_refuses_a_huge_prompt_before_calling_the_model():
+    called = []
+
+    class Spy:
+        name = "x:y"
+
+        def run(self, *a):
+            called.append(1)
+            return {}
+
+    switch = ModelSwitch(Spy(), max_chars=100)
+    switch.run("t", "s" * 10, "u" * 50, {"run_id": "a"})
+    with pytest.raises(ModelError, match="characters"):
+        switch.run("t", "s" * 10, "u" * 50, {"run_id": "a"})
+    assert len(called) == 1
+
+
+def test_a_run_over_its_limit_fails_with_a_fixable_error_and_the_list_names_the_model(monkeypatch):
+    monkeypatch.setenv("MAX_MODEL_CALLS", "1")
+    with local_client() as client:
+        run_id = client.post("/api/runs", json={"demo": True}).json()["id"]
+        snap = _wait(client, run_id, {"error", "awaiting_review"})
+        assert snap["status"] == "error" and snap["model_error"]["kind"] == "limit"
+        assert snap["model"] == "offline-heuristics" and snap["usage"]["calls"] == 1
+        assert client.get("/api/runs").json()[0]["model"] == "offline-heuristics"
+
+
+def test_default_limits_leave_room_for_a_normal_run():
+    with local_client() as client:
+        run_id = client.post("/api/runs", json={"demo": True}).json()["id"]
+        snap = _wait(client, run_id, {"error", "awaiting_review"})
+        assert snap["status"] == "awaiting_review"
+        assert 0 < snap["usage"]["calls"] < Settings().max_model_calls // 2
+
+
+def test_check_command(monkeypatch, capsys):
+    from sdlc_orchestrator import cli
+
+    for var in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "XAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(var, raising=False)
+    assert cli.main(["check"]) == 0
+    assert "nothing to check" in capsys.readouterr().out
+
+    class Down:
+        name = "xai:grok-4.7"
+
+        def ping(self):
+            raise llm_mod.ProviderHTTPError(401, "Incorrect API key provided")
+
+    monkeypatch.setenv("XAI_API_KEY", "xai-test-0123456789abcdef")
+    monkeypatch.setattr(llm_mod, "make_llm", lambda p, s, *a, **k: OfflineLLM() if p == "offline" else Down())
+    assert cli.main(["check"]) == 1
+    out = capsys.readouterr().out
+    assert "FAIL  xai:grok-4.7 [key] Incorrect API key provided" in out and "xai-test" not in out
+    assert cli.main(["check", "--provider", "offline"]) == 0
+    assert "ok    offline-heuristics" in capsys.readouterr().out

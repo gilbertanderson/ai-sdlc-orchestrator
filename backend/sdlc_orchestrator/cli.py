@@ -149,6 +149,31 @@ def cmd_eval_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_check(args: argparse.Namespace) -> int:
+    """Send one tiny prompt to each provider that has a key, and say which work."""
+    from .config import get_settings
+    from .llm import PROVIDERS, as_model_error, default_model, env_key, make_llm
+
+    settings = get_settings()
+    wanted = args.provider or [p for p, info in PROVIDERS.items() if p not in {"offline", "bedrock"} and env_key(p)]
+    if not wanted:
+        print("No provider keys are set, so there is nothing to check.")
+        return 0
+    failed = 0
+    for provider in wanted:
+        label = f"{provider}:{default_model(provider, settings)}"
+        try:
+            llm = make_llm(provider, settings)
+            if hasattr(llm, "ping"):
+                llm.ping()
+            print(f"ok    {llm.name}")
+        except Exception as err:  # noqa: BLE001
+            failed += 1
+            e = as_model_error(err, label)
+            print(f"FAIL  {e.provider} [{e.kind}] {e.message}")
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sdlc-orchestrator", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -188,6 +213,10 @@ def main(argv: list[str] | None = None) -> int:
     er.add_argument("--results-dir", required=True)
     er.add_argument("--readme", help="rewrite the eval results section of this README")
     er.set_defaults(fn=cmd_eval_report)
+
+    ck = sub.add_parser("check", help="send a tiny prompt to each provider with a key and report which work")
+    ck.add_argument("--provider", action="append", help="provider to check; repeat for more (default: every one with a key)")
+    ck.set_defaults(fn=cmd_check)
 
     args = p.parse_args(argv)
     return args.fn(args)
