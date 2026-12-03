@@ -51,7 +51,7 @@ jobs:
           LLM_PROVIDER: ${{ matrix.provider }}
           ANTHROPIC_API_KEY: ${{ matrix.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
           ANTHROPIC_MODEL: claude-sonnet-5-5
-          BEDROCK_MODEL_ID: us.anthropic.claude-sonnet-5-5
+          BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-5-5' }}
         run: >-
           sdlc-orchestrator record --scenario invoicing
           --out-dir ../out/runs --golden-dir ../out/golden
