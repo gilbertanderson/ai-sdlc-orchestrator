@@ -1,7 +1,7 @@
 import type { AgentEvent, RunSnapshot } from "../types";
 
-export type LaneState = "idle" | "working" | "done" | "skipped";
-export type StepState = "pending" | "active" | "waiting" | "done" | "skipped";
+export type LaneState = "idle" | "working" | "done" | "skipped" | "stopped";
+export type StepState = "pending" | "active" | "waiting" | "done" | "skipped" | "failed";
 
 export const AGENTS = [
   { agent: "summarizer", planKey: "summarize", short: "Summary" },
@@ -14,9 +14,20 @@ export function plannedAgents(run: RunSnapshot): string[] | null {
   return (plan?.data.agents as string[] | undefined) ?? null;
 }
 
-export function laneState(events: AgentEvent[], planned: string[] | null, planKey: string | null, runActive: boolean): LaneState {
+/**
+ * One agent's state. In a failed run, an agent that had started but not finished is
+ * "stopped", and one that never started stays "idle" rather than looking skipped.
+ */
+export function laneState(
+  events: AgentEvent[],
+  planned: string[] | null,
+  planKey: string | null,
+  runActive: boolean,
+  failed = false,
+): LaneState {
   if (planKey && planned && !planned.includes(planKey)) return "skipped";
   if (events.some((e) => e.phase === "done") || (planKey === null && planned)) return "done";
+  if (failed) return events.length ? "stopped" : "idle";
   if (events.length === 0) return runActive ? "idle" : "skipped";
   return runActive ? "working" : "done";
 }
@@ -47,11 +58,12 @@ export function computeProgress(run: RunSnapshot, fraction?: number): Progress {
   const reviewing = run.status === "awaiting_review";
   const finishing = running && run.review !== null && run.report === null;
   const done = run.status === "done";
+  const failed = run.status === "error";
   const pastAgents = reviewing || finishing || done;
 
   const agents = AGENTS.map((a) => {
     const events = run.events.filter((e) => e.agent === a.agent);
-    const state = pastAgents && planned?.includes(a.planKey) ? "done" : laneState(events, planned, a.planKey, running && !pastAgents);
+    const state = pastAgents && planned?.includes(a.planKey) ? "done" : laneState(events, planned, a.planKey, running && !pastAgents, failed);
     return { short: a.short, state, events: events.length };
   });
   const active = agents.filter((a) => a.state !== "skipped");
@@ -71,10 +83,11 @@ export function computeProgress(run: RunSnapshot, fraction?: number): Progress {
   if (run.status === "error") percent = Math.max(percent, 0);
   percent = Math.round(Math.min(100, Math.max(0, percent)));
 
-  const stepState = (isDone: boolean, isActive: boolean): StepState => (isDone ? "done" : isActive ? "active" : "pending");
+  const stepState = (isDone: boolean, isActive: boolean, isFailed = false): StepState =>
+    isDone ? "done" : isFailed ? "failed" : isActive ? "active" : "pending";
   const steps: Progress["steps"] = [
-    { id: "plan", label: "Plan", state: stepState(planned !== null, running && !planned) },
-    { id: "agents", label: "Agents", state: stepState(pastAgents, running && planned !== null && !pastAgents) },
+    { id: "plan", label: "Plan", state: stepState(planned !== null, running && !planned, failed && !planned) },
+    { id: "agents", label: "Agents", state: stepState(pastAgents, running && planned !== null && !pastAgents, failed && planned !== null && !pastAgents) },
     { id: "review", label: "Your review", state: finishing || done ? "done" : reviewing ? "waiting" : "pending" },
     { id: "done", label: "Done", state: stepState(done, finishing) },
   ];

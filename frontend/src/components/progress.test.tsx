@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 
 import type { AgentEvent, RunSnapshot } from "../types";
-import { clock, computeProgress } from "./progress";
+import { clock, computeProgress, laneState } from "./progress";
 import { RunProgress } from "./RunProgress";
 
 const ev = (agent: AgentEvent["agent"], phase: AgentEvent["phase"], message = "", data = {}, ts = 100): AgentEvent => ({
@@ -27,6 +27,18 @@ const base: RunSnapshot = {
 const plan = ev("planner", "plan", "Running summarize, tests", { agents: ["summarize", "tests"] });
 
 describe("computeProgress", () => {
+  it("marks where a failed run stopped instead of showing agents as skipped", () => {
+    const beforePlan = computeProgress({ ...base, status: "error", events: [ev("planner", "observe", "Reading the diff")] });
+    expect(beforePlan.steps.map((s) => s.state)).toEqual(["failed", "pending", "pending", "pending"]);
+    expect(beforePlan.agents.map((a) => a.state)).toEqual(["idle", "idle", "idle"]);
+    expect(beforePlan.summary).toBe("The run failed");
+    expect(laneState([ev("planner", "observe")], null, null, false, true)).toBe("stopped");
+
+    const duringAgents = computeProgress({ ...base, status: "error", events: [plan, ev("summarizer", "observe", "Reading")] });
+    expect(duringAgents.steps.map((s) => s.state)).toEqual(["done", "failed", "pending", "pending"]);
+    expect(duringAgents.agents.map((a) => a.state)).toEqual(["stopped", "idle", "skipped"]);
+  });
+
   it("starts in the plan step", () => {
     const p = computeProgress({ ...base, events: [ev("planner", "observe", "Reading the diff")] });
     expect(p.steps.map((s) => s.state)).toEqual(["active", "pending", "pending", "pending"]);

@@ -12,12 +12,14 @@ const LANES = [
 export function AgentLanes({ run }: { run: RunSnapshot }) {
   const planned = plannedAgents(run);
   const active = run.status === "running";
+  const failed = run.status === "error";
 
   return (
     <div className="lanes">
       {LANES.map((lane) => {
         const events = run.events.filter((e) => e.agent === lane.agent);
-        const state = laneState(events, planned, lane.planKey, active);
+        const state = laneState(events, planned, lane.planKey, active, failed);
+        const label = state === "idle" && failed ? "not run" : state;
         return (
           <section key={lane.agent} className={`lane lane--${state}`} aria-label={lane.label}>
             <header className="lane__head">
@@ -26,7 +28,7 @@ export function AgentLanes({ run }: { run: RunSnapshot }) {
                 <h3>{lane.label}</h3>
                 <p>{lane.blurb}</p>
               </div>
-              <span className="lane__state">{state}</span>
+              <span className="lane__state">{label}</span>
             </header>
             {state === "working" && <div className="lane__bar" aria-hidden />}
             <ol className="lane__events">
@@ -34,6 +36,7 @@ export function AgentLanes({ run }: { run: RunSnapshot }) {
                 <EventItem key={i} e={e} />
               ))}
               {state === "skipped" && <li className="muted">Not needed for this diff</li>}
+              {state === "idle" && failed && <li className="muted">Didn't run because the run stopped</li>}
             </ol>
           </section>
         );
