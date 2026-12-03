@@ -31,7 +31,7 @@ from .llm import LLM, get_llm
 from .record import model_label
 
 FORMAT = 1
-LINE_SLACK = 3  # a finding within this many lines of a planted issue counts as finding it
+LINE_SLACK = 3  # a finding with no CWE this many lines from a planted issue counts as finding it
 
 
 @dataclass(frozen=True)
@@ -63,6 +63,23 @@ class Case:
         for _, files in self.scenario.commits:
             out.update(files)
         return out
+
+    def bug_for_report(self, file: str, report: str) -> str | None:
+        """The planted bug a suspected-bug report is about, if any.
+
+        A report counts when it names the buggy function, or when it comes from the
+        test job for the one file holding exactly one planted bug and names none of
+        that file's other functions (models often describe a bug without naming it).
+        """
+        named = [b for b in self.bugs if b in report]
+        if named:
+            return named[0]
+        text = self.files().get(file, "")
+        in_file = [b for b in self.bugs if f"def {b}(" in text]
+        others = [f for f in re.findall(r"^def (\w+)\(", text, re.M) if f not in in_file]
+        if len(in_file) == 1 and not any(f in report for f in others):
+            return in_file[0]
+        return None
 
     def issue_line(self, issue: Issue) -> int:
         text = self.files()[issue.file]
@@ -280,9 +297,10 @@ def run_case(case: Case, llm: LLM, settings: Settings) -> Run:
 def _matches(finding: dict, issue: Issue, line: int) -> bool:
     if finding.get("file") != issue.file:
         return False
-    near = abs(int(finding.get("line") or 0) - line) <= LINE_SLACK
-    same_cwe = bool(finding.get("cwe")) and finding["cwe"].upper() == issue.cwe
-    return near or same_cwe
+    cwe = (finding.get("cwe") or "").upper()
+    if cwe and cwe != issue.cwe:
+        return False  # a different weakness on a nearby line is a different finding
+    return bool(cwe) or abs(int(finding.get("line") or 0) - line) <= LINE_SLACK
 
 
 def score_case(case: Case, run: Run) -> dict[str, Any]:
@@ -296,10 +314,17 @@ def score_case(case: Case, run: Run) -> dict[str, Any]:
     risk = summary.get("risk")
     risk_ok = risk in case.risk if case.risk else None
 
-    suspected = [s for t in payload.get("tests", []) for s in (t.get("suspected_bugs") or [])]
-    bugs_found = [b for b in case.bugs if any(b in s for s in suspected)]
-    false_alarms = [s for s in suspected if not any(b in s for b in case.bugs)]
     tests = payload.get("tests", [])
+    bugs_found: list[str] = []
+    other_reports: list[str] = []
+    for job in tests:
+        for report in job.get("suspected_bugs") or []:
+            bug = case.bug_for_report(job.get("file", ""), report)
+            if bug is None:
+                other_reports.append(report)
+            elif bug not in bugs_found:
+                bugs_found.append(bug)
+    bugs_found = [b for b in case.bugs if b in bugs_found]
 
     open_findings = [f for f in payload.get("findings", []) if not f.get("dismissed")]
     found, matched_ids = [], set()
@@ -309,7 +334,14 @@ def score_case(case: Case, run: Run) -> dict[str, Any]:
         if hit:
             matched_ids.add(hit["id"])
             found.append(issue.title)
-    false_findings = [f"{f.get('title')} ({f.get('file')}:{f.get('line')})" for f in open_findings if f["id"] not in matched_ids]
+    duplicates, other_findings = 0, []
+    for f in open_findings:
+        if f["id"] in matched_ids:
+            continue
+        if any(_matches(f, issue, case.issue_line(issue)) for issue in case.issues):
+            duplicates += 1  # a second report of a planted issue already counted
+        else:
+            other_findings.append(f"{f.get('title')} ({f.get('file')}:{f.get('line')})")
 
     return {
         "case": case.id,
@@ -318,7 +350,7 @@ def score_case(case: Case, run: Run) -> dict[str, Any]:
         "tests": {
             "planted_bugs": list(case.bugs),
             "found": bugs_found,
-            "false_alarms": false_alarms,
+            "other_reports": other_reports,
             "files": len(tests),
             "passing": sum(t.get("status") == "passing" for t in tests),
         },
@@ -326,7 +358,8 @@ def score_case(case: Case, run: Run) -> dict[str, Any]:
             "planted": [i.title for i in case.issues],
             "found": found,
             "open_findings": len(open_findings),
-            "false_findings": false_findings,
+            "duplicates": duplicates,
+            "other_findings": other_findings,
         },
         "duration_s": run.duration_s,
     }
@@ -334,16 +367,16 @@ def score_case(case: Case, run: Run) -> dict[str, Any]:
 
 def totals(cases: list[dict]) -> dict[str, Any]:
     risk_cases = [c for c in cases if c["summary"]["risk_ok"] is not None]
-    open_total = sum(c["security"]["open_findings"] for c in cases)
+    distinct_open = sum(c["security"]["open_findings"] - c["security"]["duplicates"] for c in cases)
     found_total = sum(len(c["security"]["found"]) for c in cases)
     return {
         "planner": [sum(c["planner"]["ok"] for c in cases), len(cases)],
         "summary_files": [sum(c["summary"]["covered"] for c in cases), sum(c["summary"]["files"] for c in cases)],
         "risk": [sum(bool(c["summary"]["risk_ok"]) for c in risk_cases), len(risk_cases)],
         "bugs_found": [sum(len(c["tests"]["found"]) for c in cases), sum(len(c["tests"]["planted_bugs"]) for c in cases)],
-        "false_bug_alarms": sum(len(c["tests"]["false_alarms"]) for c in cases),
+        "other_bug_reports": sum(len(c["tests"]["other_reports"]) for c in cases),
         "security_recall": [found_total, sum(len(c["security"]["planted"]) for c in cases)],
-        "security_precision": [found_total, open_total],
+        "findings_on_planted": [found_total, distinct_open],
         "test_files_passing": [sum(c["tests"]["passing"] for c in cases), sum(c["tests"]["files"] for c in cases)],
         "mean_duration_s": round(sum(c["duration_s"] for c in cases) / max(len(cases), 1), 1),
     }
@@ -397,15 +430,15 @@ def load_results(results_dir: Path) -> list[dict]:
 
 def markdown(results: list[dict]) -> str:
     head = ("| Model | Planner picked the right agents | Changed files in the summary | Risk level reasonable "
-            "| Planted bugs caught | False bug reports | Planted security issues found | Open findings that were real "
+            "| Planted bugs caught | Other bug reports | Planted security issues found | Distinct open findings on a planted issue "
             "| Generated test files passing | Seconds per run |")
     rows = [head, "|" + "---|" * 10]
     for r in results:
         t = r["totals"]
         rows.append(
             f"| {r['model_label']} ({r['date']}) | {_frac(t['planner'])} | {_frac(t['summary_files'])} | {_frac(t['risk'])} "
-            f"| {_frac(t['bugs_found'])} | {t['false_bug_alarms']} | {_frac(t['security_recall'])} "
-            f"| {_frac(t['security_precision'])} | {_frac(t['test_files_passing'])} | {t['mean_duration_s']} |"
+            f"| {_frac(t['bugs_found'])} | {t['other_bug_reports']} | {_frac(t['security_recall'])} "
+            f"| {_frac(t['findings_on_planted'])} | {_frac(t['test_files_passing'])} | {t['mean_duration_s']} |"
         )
     cases = ["", "| Case | What it checks |", "|---|---|"]
     cases += [f"| `{c.id}` | {c.checks} |" for c in CASES.values()]

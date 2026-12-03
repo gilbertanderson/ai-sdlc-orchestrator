@@ -118,12 +118,12 @@ Other settings: `MAX_TEST_ATTEMPTS` (3), `MAX_TEST_FILES` (3), `TEST_TIMEOUT_S` 
 
 ## Evaluation
 
-FirstPass is scored on sample branches whose right answers are known: which agents the planner should pick, which functions have planted bugs, and which lines have planted security issues. Each case runs through the real graph up to the human review, and the scorer checks what a reviewer would see there. A finding counts as real when it's in the right file within 3 lines of a planted issue, or names its CWE.
+FirstPass is scored on sample branches whose right answers are known: which agents the planner should pick, which functions have planted bugs, and which lines have planted security issues. Each case runs through the real graph up to the human review, and the scorer checks what a reviewer would see there. A finding counts for a planted issue when it's in the right file and names the issue's CWE, or names no CWE and is within 3 lines of it; a second finding for an issue already counted is a duplicate. A suspected bug counts when it names the buggy function, or comes from the test job for the file holding that one planted bug without naming another function there. Findings and bug reports that match nothing planted are listed as other, not false: many are real issues the cases didn't plant.
 
 <!-- eval-results:start -->
-| Model | Planner picked the right agents | Changed files in the summary | Risk level reasonable | Planted bugs caught | False bug reports | Planted security issues found | Open findings that were real | Generated test files passing | Seconds per run |
+| Model | Planner picked the right agents | Changed files in the summary | Risk level reasonable | Planted bugs caught | Other bug reports | Planted security issues found | Distinct open findings on a planted issue | Generated test files passing | Seconds per run |
 |---|---|---|---|---|---|---|---|---|---|
-| Offline heuristic model (2026-12-02) | 7/7 | 12/12 | 7/7 | 2/3 | 0 | 5/6 | 5/5 | 6/6 | 0.9 |
+| Offline heuristic model (2026-12-03) | 7/7 | 12/12 | 7/7 | 2/3 | 0 | 5/6 | 5/5 | 6/6 | 1.1 |
 
 | Case | What it checks |
 |---|---|

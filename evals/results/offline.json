@@ -3,7 +3,7 @@
  "provider": "offline",
  "model": "offline-heuristics",
  "model_label": "Offline heuristic model",
- "date": "2026-12-02",
+ "date": "2026-12-03",
  "cases": [
   {
    "case": "invoicing",
@@ -28,7 +28,7 @@
     "found": [
      "bulk_tier"
     ],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 2,
     "passing": 2
    },
@@ -46,9 +46,10 @@
      "SQL injection"
     ],
     "open_findings": 4,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
-   "duration_s": 2.35
+   "duration_s": 3.46
   },
   {
    "case": "clean",
@@ -69,7 +70,7 @@
    "tests": {
     "planted_bugs": [],
     "found": [],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 1,
     "passing": 1
    },
@@ -77,9 +78,10 @@
     "planted": [],
     "found": [],
     "open_findings": 0,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
-   "duration_s": 0.8
+   "duration_s": 0.85
   },
   {
    "case": "docs",
@@ -98,7 +100,7 @@
    "tests": {
     "planted_bugs": [],
     "found": [],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 0,
     "passing": 0
    },
@@ -106,7 +108,8 @@
     "planted": [],
     "found": [],
     "open_findings": 0,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
    "duration_s": 0.01
   },
@@ -133,7 +136,7 @@
     "found": [
      "split_evenly"
     ],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 2,
     "passing": 2
    },
@@ -143,9 +146,10 @@
     ],
     "found": [],
     "open_findings": 0,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
-   "duration_s": 2.34
+   "duration_s": 2.52
   },
   {
    "case": "overdue",
@@ -168,7 +172,7 @@
      "is_overdue"
     ],
     "found": [],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 1,
     "passing": 1
    },
@@ -176,9 +180,10 @@
     "planted": [],
     "found": [],
     "open_findings": 0,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
-   "duration_s": 0.74
+   "duration_s": 0.79
   },
   {
    "case": "placeholders",
@@ -199,7 +204,7 @@
    "tests": {
     "planted_bugs": [],
     "found": [],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 0,
     "passing": 0
    },
@@ -207,7 +212,8 @@
     "planted": [],
     "found": [],
     "open_findings": 0,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
    "duration_s": 0.02
   },
@@ -229,7 +235,7 @@
    "tests": {
     "planted_bugs": [],
     "found": [],
-    "false_alarms": [],
+    "other_reports": [],
     "files": 0,
     "passing": 0
    },
@@ -241,7 +247,8 @@
      "Cross-site scripting"
     ],
     "open_findings": 1,
-    "false_findings": []
+    "duplicates": 0,
+    "other_findings": []
    },
    "duration_s": 0.01
   }
@@ -263,12 +270,12 @@
    2,
    3
   ],
-  "false_bug_alarms": 0,
+  "other_bug_reports": 0,
   "security_recall": [
    5,
    6
   ],
-  "security_precision": [
+  "findings_on_planted": [
    5,
    5
   ],
@@ -276,6 +283,6 @@
    6,
    6
   ],
-  "mean_duration_s": 0.9
+  "mean_duration_s": 1.1
  }
 }
