@@ -73,7 +73,6 @@ export default function DemoApp() {
   );
 
   useEffect(() => {
-    document.title = "FirstPass · Live demo";
     getJson<RecordingIndex>("runs/index.json")
       .then((index) => {
         setRuns(index.runs);
@@ -91,6 +90,10 @@ export default function DemoApp() {
     if (run.status === "error") return "The run failed.";
     return `Replaying: ${recording.title}`;
   }, [run, recording]);
+
+  useEffect(() => {
+    document.title = run ? `${STATUS_LABEL[run.status]} · FirstPass` : "FirstPass · Live demo";
+  }, [run?.status]);
 
   const featured = runs?.[0];
   const findings = run?.review?.findings ?? [];
@@ -146,15 +149,11 @@ export default function DemoApp() {
         {!run && (
           <section className="intro" aria-labelledby="intro-title">
             <h2 id="intro-title">Agentic PR preparation with a human in the loop</h2>
-            <p>
-              A planner reads a branch's diff and sends work to three agents: one writes the PR description, one generates
-              and runs unit tests, and one scans the change for security issues. You watch their reasoning as they work,
-              then approve, edit or reject the result before anything is written.
-            </p>
-            <p className="muted">
-              Each run here was recorded from the code in the repo and replays at reading pace. The review at the end is
-              yours: edit the title, dismiss findings, then download what the agents prepared.
-            </p>
+            <ol className="steps">
+              <li>Pick a recorded run.</li>
+              <li>Watch the agents work through the diff.</li>
+              <li>Review the summary, then approve or reject.</li>
+            </ol>
             {featured && (
               <button type="button" className="btn btn--primary intro__start" disabled={loading !== null} onClick={() => open(featured)}>
                 Watch a run: {featured.title.charAt(0).toLowerCase() + featured.title.slice(1)}

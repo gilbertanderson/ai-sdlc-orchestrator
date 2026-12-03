@@ -30,8 +30,9 @@ test("a visitor replays a run, reviews it and downloads the PR description", asy
   await noA11yViolations(page);
 
   const review = page.getByRole("region", { name: "Human review" });
-  await review.getByLabel("Dismiss Hardcoded password or secret").check();
   await review.getByLabel("PR title").fill("Discounts and invoice export");
+  await review.getByRole("tab", { name: /Findings/ }).click();
+  await review.getByLabel("Dismiss Hardcoded password or secret").check();
   await review.getByLabel("Note for the PR (optional)").fill("Rotate the key before merging.");
   await review.getByRole("button", { name: "Approve" }).click();
 

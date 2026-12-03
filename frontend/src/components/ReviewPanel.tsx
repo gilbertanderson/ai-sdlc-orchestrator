@@ -11,8 +11,11 @@ interface Props {
   canApplyTests?: boolean;
 }
 
+type ReviewTab = "summary" | "findings" | "tests";
+
 export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: Props) {
   const s = payload.summary;
+  const [tab, setTab] = useState<ReviewTab>("summary");
   const [title, setTitle] = useState(s?.title ?? "");
   const [note, setNote] = useState("");
   const [dismissed, setDismissed] = useState<Set<string>>(
@@ -47,30 +50,55 @@ export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: P
         <p>The agents are paused. Nothing is written until you approve.</p>
       </header>
 
-      {s && (
-        <div className="review__summary">
-          <label>
-            PR title
-            <input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <p>{s.summary}</p>
-          {s.risk && (
-            <p>
-              <span className={`risk risk--${s.risk}`}>{s.risk} risk</span> {s.risk_reasons?.join("; ")}
-            </p>
-          )}
-          {s.changes && (
-            <ul className="changes">
-              {s.changes.map((c) => (
-                <li key={c}>{withCode(c)}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      <div className="tabs" role="tablist" aria-label="Review sections">
+        {(
+          [
+            ["summary", "Summary"],
+            ["findings", `Findings (${payload.findings.length})`],
+            ["tests", `Tests (${payload.tests.length})`],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`review-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`review-panel-${id}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
+      <div role="tabpanel" id="review-panel-summary" aria-labelledby="review-tab-summary" hidden={tab !== "summary"}>
+        {s && (
+          <div className="review__summary">
+            <label>
+              PR title
+              <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <p>{s.summary}</p>
+            {s.risk && (
+              <p>
+                <span className={`risk risk--${s.risk}`}>{s.risk} risk</span> {s.risk_reasons?.join("; ")}
+              </p>
+            )}
+            {s.changes && (
+              <ul className="changes">
+                {s.changes.map((c) => (
+                  <li key={c}>{withCode(c)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {payload.findings.length === 0 && <p className="muted">No findings.</p>}
+      </div>
+
+      <div role="tabpanel" id="review-panel-findings" aria-labelledby="review-tab-findings" hidden={tab !== "findings"}>
       <h3>Security findings ({payload.findings.length})</h3>
-      {payload.findings.length === 0 && <p className="muted">No findings.</p>}
       <ul className="findings">
         {payload.findings.map((f) => (
           <li key={f.id} className={dismissed.has(f.id) ? "finding finding--dismissed" : "finding"}>
@@ -94,7 +122,9 @@ export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: P
         ))}
       </ul>
       {payload.findings.length > 0 && <p className="hint">Check a finding to dismiss it as a false positive.</p>}
+      </div>
 
+      <div role="tabpanel" id="review-panel-tests" aria-labelledby="review-tab-tests" hidden={tab !== "tests"}>
       <h3>Generated tests</h3>
       {payload.tests.length === 0 && <p className="muted">No tests were generated for this diff.</p>}
       <ul className="tests">
@@ -137,6 +167,7 @@ export function ReviewPanel({ payload, onSubmit, busy, canApplyTests = true }: P
           )}
         </div>
       )}
+      </div>
 
       <label className="note">
         Note for the PR (optional)

@@ -61,8 +61,9 @@ describe("DemoApp", () => {
     const review = screen.getByRole("region", { name: "Human review" });
     expect(within(review).queryByText(/working tree/)).not.toBeInTheDocument();
 
-    fireEvent.click(within(review).getByLabelText("Dismiss Hardcoded password or secret"));
     fireEvent.change(within(review).getByDisplayValue(/Add percentage and bulk discounts/), { target: { value: "Discounts and invoice export" } });
+    fireEvent.click(within(review).getByRole("tab", { name: /Findings/ }));
+    fireEvent.click(within(review).getByLabelText("Dismiss Hardcoded password or secret"));
     fireEvent.click(within(review).getByRole("button", { name: "Approve" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5_000);
