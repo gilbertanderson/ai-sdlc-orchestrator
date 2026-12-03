@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type RunListItem } from "./api";
 import { AgentLanes } from "./components/AgentLanes";
+import { ModelProblemPanel, ModelSettings } from "./components/ModelSettings";
 import { ReportPanel } from "./components/ReportPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RunProgress } from "./components/RunProgress";
 import { serverSource } from "./transport";
-import type { RunSnapshot } from "./types";
+import type { ModelStatus, RunSnapshot } from "./types";
 import { useRun } from "./useRun";
 
 const STATUS_LABEL: Record<RunSnapshot["status"], string> = {
@@ -17,7 +18,8 @@ const STATUS_LABEL: Record<RunSnapshot["status"], string> = {
 };
 
 export default function App() {
-  const [model, setModel] = useState<string | null>(null);
+  const [model, setModel] = useState<ModelStatus | null>(null);
+  const [modelOpen, setModelOpen] = useState(false);
   const [runs, setRuns] = useState<RunListItem[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState({ repo: "", base: "main", head: "HEAD" });
@@ -29,7 +31,13 @@ export default function App() {
   const refresh = useCallback(() => api.listRuns().then(setRuns).catch(() => {}), []);
 
   useEffect(() => {
-    api.health().then((h) => setModel(h.model)).catch(() => setModel(null));
+    api
+      .model()
+      .then((m) => {
+        setModel(m);
+        if (m.problem) setModelOpen(true);
+      })
+      .catch(() => setModel(null));
     refresh();
     const t = setInterval(refresh, 4000);
     return () => clearInterval(t);
@@ -53,6 +61,16 @@ export default function App() {
     }
   };
 
+  const fixingRun = run?.status === "error" && run.model_error ? run : null;
+
+  const retryWith = async (failed: RunSnapshot, next: ModelStatus) => {
+    setModel(next);
+    setModelOpen(false);
+    const { id } = await api.retryRun(failed.id);
+    setSelected(id);
+    refresh();
+  };
+
   return (
     <div className="app">
       <aside className="side">
@@ -60,9 +78,32 @@ export default function App() {
           <span className="brand__mark" aria-hidden />
           <div>
             <h1>FirstPass</h1>
-            <p className="muted">{model ? `Model: ${model}` : "API offline"}</p>
+            <p className="muted">{model ? `Model: ${model.name}` : "API offline"}</p>
           </div>
         </div>
+
+        {model && !fixingRun && (
+          <div className="modelbox">
+            <button
+              className="btn btn--ghost btn--block"
+              aria-expanded={modelOpen}
+              aria-controls="model-settings"
+              onClick={() => setModelOpen((open) => !open)}
+            >
+              {modelOpen ? "Hide model settings" : "Change model or API key"}
+            </button>
+            {model.problem && (
+              <p className="error" role="alert">
+                {model.problem.message}
+              </p>
+            )}
+            {modelOpen && (
+              <div id="model-settings">
+                <ModelSettings status={model} onSaved={setModel} />
+              </div>
+            )}
+          </div>
+        )}
 
         <button className="btn btn--primary btn--block" disabled={starting} onClick={() => start({ demo: true })}>
           Run the demo
@@ -140,7 +181,16 @@ export default function App() {
             </header>
             <RunProgress run={run} />
             {notice && <p className="error">{notice}</p>}
-            {run.error && <p className="error">{run.error}</p>}
+            {fixingRun?.model_error ? (
+              <ModelProblemPanel
+                key={fixingRun.id}
+                problem={fixingRun.model_error}
+                status={model}
+                onFixed={(next) => retryWith(fixingRun, next)}
+              />
+            ) : (
+              run.error && <p className="error">{run.error}</p>
+            )}
             <AgentLanes run={run} />
             {run.status === "awaiting_review" && run.review && (
               <ReviewPanel key={run.id} payload={run.review} onSubmit={sendReview} />

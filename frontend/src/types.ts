@@ -66,13 +66,44 @@ export interface Report {
 
 export interface RunSnapshot {
   id: string;
-  request: { repo?: string | null; base: string; head: string; demo?: boolean; scenario?: string };
+  request: { repo?: string | null; base: string; head: string; demo?: boolean; scenario?: string; diff?: string | null };
   status: RunStatus;
   created: number;
   events: AgentEvent[];
   review: ReviewPayload | null;
   report: Report | null;
   error: string | null;
+  /** Set when the run failed because the model couldn't be used. */
+  model_error?: ModelProblem | null;
+}
+
+export type ModelProblemKind = "key" | "billing" | "access" | "model" | "rate" | "reply" | "network" | "other";
+
+export interface ModelProblem {
+  kind: ModelProblemKind;
+  provider: string;
+  message: string;
+  hint: string;
+}
+
+export interface ProviderOption {
+  id: string;
+  label: string;
+  needs_key: boolean;
+  key_env: string | null;
+  key_from: "dashboard" | "environment" | null;
+  default_model: string;
+  key_url: string;
+  note: string;
+}
+
+export interface ModelStatus {
+  name: string;
+  provider: string;
+  model: string;
+  source: "environment" | "dashboard";
+  problem: ModelProblem | null;
+  providers: ProviderOption[];
 }
 
 export interface ReviewDecision {
@@ -87,5 +118,12 @@ export interface ReviewDecision {
 export type ServerMessage =
   | { type: "snapshot"; run: RunSnapshot }
   | AgentEvent
-  | { type: "status"; status: RunStatus; review: ReviewPayload | null; report: Report | null; error: string | null }
+  | {
+      type: "status";
+      status: RunStatus;
+      review: ReviewPayload | null;
+      report: Report | null;
+      error: string | null;
+      model_error?: ModelProblem | null;
+    }
   | { type: "error"; message: string };

@@ -105,6 +105,9 @@ npm run e2e               # Playwright: the full visitor flow on desktop and pho
 | `offline` (default) | A deterministic heuristic model that answers every agent task without any credentials. It builds tests from docstring examples and signatures, confirms rule hits and dismisses obvious placeholders. It's what the tests and the demo use. |
 | `anthropic` | Claude through the Claude API. Reads `ANTHROPIC_API_KEY`; `ANTHROPIC_MODEL` defaults to `claude-sonnet-5-5`. |
 | `bedrock` | Claude on AWS Bedrock through the Converse API (`langchain-aws`). Uses your normal AWS credentials. |
+| `openai` | GPT through the OpenAI Responses API. Reads `OPENAI_API_KEY`; `OPENAI_MODEL` defaults to `gpt-6.2-sol`. |
+| `xai` | Grok through the xAI Responses API. Reads `XAI_API_KEY`; `XAI_MODEL` defaults to `grok-4.7`. |
+| `google` | Gemini through Google's OpenAI-compatible endpoint. Reads `GEMINI_API_KEY` (or `GOOGLE_API_KEY`); `GEMINI_MODEL` defaults to `gemini-3.8-flash`. |
 
 Set `LLM_FALLBACK` to a second provider to keep runs going when the first one is down. For example, `LLM_PROVIDER=bedrock LLM_FALLBACK=anthropic` sends a tiny test prompt to Bedrock when a run starts and uses the Claude API instead if it fails, and also switches over for the rest of the run if Bedrock errors partway through.
 
@@ -115,6 +118,12 @@ export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5            # any Bedrock 
 ```
 
 Other settings: `MAX_TEST_ATTEMPTS` (3), `MAX_TEST_FILES` (3), `TEST_TIMEOUT_S` (60), `RUNS_DIR` (`./runs`).
+
+### Changing the model or key from the dashboard
+
+When a key expires, an account runs out of credit or Bedrock access is turned off, the run stops with a panel that says which provider failed and why (bad key, no credit, no access, unknown model ID, rate limited, unreachable) and what to do about it. Pick a provider, change the model ID or paste a new key, and FirstPass sends a one-line test prompt before switching, so a bad choice is reported in the form instead of failing the next run. If the test passes, the failed run starts again on the new model. The same form is behind **Change model or API key** in the sidebar, and it opens on its own if the configured provider can't start (for example, `LLM_PROVIDER=xai` with no key), because the server now starts anyway.
+
+A pasted key is sent once to the FirstPass server on your machine, kept in memory until the server stops, and used only to call that provider. It is never written to disk, never sent back to the browser and stripped from error messages. To keep a key across restarts, set its environment variable instead. Changing the model is refused unless the request comes from this machine (and carries no proxy headers), is addressed to `localhost`, and comes from FirstPass's own page or the Vite dev server, so other websites can't post to it. It's also refused while a run is running, so one run never mixes models.
 
 ## Evaluation
 
@@ -152,6 +161,9 @@ The **Evaluate with Claude** workflow does the same from GitHub Actions for the 
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/health` | Version and active model |
+| `GET` | `/api/model` | Active model, where it came from, any setup problem, and every provider with its default model and whether a key is set (never the key) |
+| `POST` | `/api/model` | `{"provider": "xai", "model": "grok-4.7", "api_key": "..."}`. Tests the choice with a tiny prompt, then switches. Local requests only |
+| `POST` | `/api/runs/{id}/retry` | Start a failed run again with the current model |
 | `POST` | `/api/runs` | Start a run: `{"repo": "/path", "base": "main", "head": "HEAD"}`, `{"diff": "..."}` or `{"demo": true}` (add `"scenario": "clean"` for the clean sample) |
 | `GET` | `/api/runs`, `/api/runs/{id}` | List runs, or get a run's events, review payload and report |
 | `POST` | `/api/runs/{id}/review` | `{"decision": "approve" \| "reject", "title", "note", "dismissed": [ids], "include_tests", "apply_tests"}` |
@@ -159,7 +171,7 @@ The **Evaluate with Claude** workflow does the same from GitHub Actions for the 
 
 ## Security note
 
-The test agent runs model-written code with your Python interpreter, in a temporary checkout with a timeout. The server binds to `127.0.0.1` by default; don't expose it on a network you don't trust.
+The test agent runs model-written code with your Python interpreter, in a temporary checkout with a timeout. The server binds to `127.0.0.1` by default; don't expose it on a network you don't trust. Keys pasted into the dashboard stay in the server's memory and are only accepted from this machine (see above).
 
 ## Tests
 

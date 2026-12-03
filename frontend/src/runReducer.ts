@@ -31,6 +31,7 @@ export function runReducer(state: RunView, action: RunAction): RunView {
           review: action.review ?? state.run.review,
           report: action.report ?? state.run.report,
           error: action.error,
+          model_error: action.model_error ?? null,
         },
       };
     case "error":

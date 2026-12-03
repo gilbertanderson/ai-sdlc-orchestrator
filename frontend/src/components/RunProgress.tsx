@@ -10,9 +10,9 @@ const AGENT_NAME: Record<string, string> = {
   security: "Security",
 };
 
-/** A spinning ring while working, a check when done, a dashed ring when skipped. */
+/** A spinning ring while working, a check when done, a dashed ring when skipped, a cross when stopped. */
 export function StatusIcon({ state, size = 16 }: { state: StepState | LaneState; size?: number }) {
-  const s = state === "active" || state === "working" ? "active" : state === "idle" ? "pending" : state;
+  const s = state === "active" || state === "working" ? "active" : state === "idle" ? "pending" : state === "stopped" ? "failed" : state;
   if (s === "waiting")
     return (
       <svg className="sicon sicon--waiting" width={size} height={size} viewBox="0 0 16 16" aria-hidden focusable="false">
@@ -26,6 +26,11 @@ export function StatusIcon({ state, size = 16 }: { state: StepState | LaneState;
         <>
           <circle cx="8" cy="8" r="7" />
           <path d="M4.8 8.3l2.1 2.1 4.3-4.6" />
+        </>
+      ) : s === "failed" ? (
+        <>
+          <circle cx="8" cy="8" r="6.5" />
+          <path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" />
         </>
       ) : s === "active" ? (
         <>
