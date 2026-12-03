@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type RunListItem } from "./api";
 import { AgentLanes } from "./components/AgentLanes";
+import { CopyButton, cliCommand } from "./components/CopyButton";
 import { ModelSettings, RunFailedPanel } from "./components/ModelSettings";
 import { ReportPanel } from "./components/ReportPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
@@ -9,11 +10,6 @@ import { RunProgress } from "./components/RunProgress";
 import { serverSource } from "./transport";
 import type { ModelStatus, RunSnapshot } from "./types";
 import { useRun } from "./useRun";
-
-function cliFor(run: RunSnapshot) {
-  if (run.request.demo) return "sdlc-orchestrator run --demo";
-  return `sdlc-orchestrator run --repo ${run.request.repo ?? "."} --base ${run.request.base} --head ${run.request.head}`;
-}
 
 const STATUS_LABEL: Record<RunSnapshot["status"], string> = {
   running: "Agents working",
@@ -25,8 +21,6 @@ const STATUS_LABEL: Record<RunSnapshot["status"], string> = {
 export default function App() {
   const [model, setModel] = useState<ModelStatus | null>(null);
   const [modelOpen, setModelOpen] = useState(false);
-  const [branchOpen, setBranchOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [runs, setRuns] = useState<RunListItem[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [form, setForm] = useState({ repo: "", base: "main", head: "HEAD" });
@@ -54,33 +48,6 @@ export default function App() {
     if (run?.status) refresh();
   }, [run?.status, refresh]);
 
-  useEffect(() => {
-    document.title = run ? `${STATUS_LABEL[run.status]} · FirstPass` : "FirstPass";
-  }, [run?.status]);
-
-  useEffect(() => {
-    setCopied(false);
-  }, [selected]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setModelOpen(false);
-      setBranchOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const copyRunId = async (id: string) => {
-    try {
-      await navigator.clipboard.writeText(id);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   const start = async (body: Parameters<typeof api.startRun>[0]) => {
     setError(null);
     setStarting(true);
@@ -97,6 +64,10 @@ export default function App() {
 
   const fixingRun = run?.status === "error" ? run : null;
 
+  useEffect(() => {
+    document.title = run ? `${STATUS_LABEL[run.status]} · FirstPass` : "FirstPass";
+  }, [run?.status, run]);
+
   const retryWith = async (failed: RunSnapshot, next?: ModelStatus) => {
     if (next) {
       setModel(next);
@@ -112,56 +83,68 @@ export default function App() {
       <aside className="side">
         <div className="brand">
           <span className="brand__mark" aria-hidden />
-          <div>
-            <h1>FirstPass</h1>
-            <p className="muted">{model ? "PR preparation" : "API offline"}</p>
-          </div>
+          <h1>FirstPass</h1>
+        </div>
+
+        <div className="modelbox">
+          {model ? (
+            <button
+              className="modelchip"
+              aria-expanded={modelOpen}
+              aria-controls={modelOpen && !fixingRun ? "model-settings" : undefined}
+              title="Change model or API key"
+              onClick={() => setModelOpen((open) => !open)}
+            >
+              <span className="muted">Model</span>
+              <span className="modelchip__name">{model.name}</span>
+            </button>
+          ) : (
+            <p className="muted">API offline</p>
+          )}
+          {model?.problem && !modelOpen && (
+            <p className="error" role="alert">
+              {model.problem.message}
+            </p>
+          )}
+          {model && modelOpen && !fixingRun && (
+            <div id="model-settings" onKeyDown={(e) => e.key === "Escape" && setModelOpen(false)}>
+              <ModelSettings status={model} onSaved={(next) => { setModel(next); setModelOpen(false); }} />
+            </div>
+          )}
         </div>
 
         <button className="btn btn--primary btn--block" disabled={starting} onClick={() => start({ demo: true })}>
           Run the demo
         </button>
 
-        <button
-          type="button"
-          className="btn btn--ghost btn--block"
-          aria-expanded={branchOpen}
-          aria-controls="branch-form"
-          onClick={() => setBranchOpen((open) => !open)}
-        >
-          Review a branch
-        </button>
-
-        {branchOpen && (
-        <form
-          id="branch-form"
-          className="newrun"
-          onSubmit={(e) => {
-            e.preventDefault();
-            start({ repo: form.repo, base: form.base, head: form.head });
-          }}
-        >
-          <h2>Review a branch</h2>
-          <label>
-            Local repository
-            <input required placeholder="/path/to/repo" value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} />
-          </label>
-          <div className="row">
+        <details className="quiet newrun">
+          <summary>Review your own branch</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              start({ repo: form.repo, base: form.base, head: form.head });
+            }}
+          >
             <label>
-              Base
-              <input value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value })} />
+              Local repository
+              <input required placeholder="/path/to/repo" value={form.repo} onChange={(e) => setForm({ ...form, repo: e.target.value })} />
             </label>
-            <label>
-              Head
-              <input value={form.head} onChange={(e) => setForm({ ...form, head: e.target.value })} />
-            </label>
-          </div>
-          <button className="btn btn--block" disabled={starting}>
-            Start run
-          </button>
-          {error && <p className="error">{error}</p>}
-        </form>
-        )}
+            <div className="row">
+              <label>
+                Base
+                <input value={form.base} onChange={(e) => setForm({ ...form, base: e.target.value })} />
+              </label>
+              <label>
+                Head
+                <input value={form.head} onChange={(e) => setForm({ ...form, head: e.target.value })} />
+              </label>
+            </div>
+            <button className="btn btn--block" disabled={starting}>
+              Start run
+            </button>
+          </form>
+        </details>
+        {error && <p className="error" role="alert">{error}</p>}
 
         <h2>Runs</h2>
         <ul className="runs">
@@ -186,11 +169,11 @@ export default function App() {
       <main className="main">
         {!run && (
           <div className="empty">
-            <h2>Prepare a pull request</h2>
+            <h2>Prepare a PR with agents, and keep the final say</h2>
             <ol className="steps">
-              <li>Run the demo, or review one of your branches.</li>
-              <li>Watch the planner, the summary, the tests and the security scan.</li>
-              <li>Approve, edit or reject before anything is written.</li>
+              <li>A planner reads the diff and picks the agents it needs.</li>
+              <li>They write the PR description, generate and run tests, and scan for security issues.</li>
+              <li>You review, edit or reject before anything is written.</li>
             </ol>
             <button className="btn btn--primary" disabled={starting} onClick={() => start({ demo: true })}>
               Run the demo
@@ -204,44 +187,17 @@ export default function App() {
                 <h2>
                   {run.request.demo ? "Demo repository" : run.request.repo ?? "Diff"} <span className="muted">{run.request.base}…{run.request.head}</span>
                 </h2>
-                <p className="runmeta">
-                  <code className="runid">{run.id}</code>
-                  <button type="button" className="btn btn--ghost btn--small" onClick={() => copyRunId(run.id)}>
-                    {copied ? "Copied" : "Copy"}
-                  </button>
-                  <span className="muted">{connected ? "live" : "reconnecting"}</span>
-                  {run.usage?.calls ? <span className="muted">{run.usage.calls} model call{run.usage.calls === 1 ? "" : "s"}</span> : null}
-                </p>
-                <p className="cli">
-                  <code>{cliFor(run)}</code>
+                <p className="muted meta">
+                  <code>{run.id}</code>
+                  <span>{connected ? "live" : "reconnecting"}</span>
+                  {run.model && <span>{run.model}</span>}
+                  {run.usage?.calls ? <span>{run.usage.calls} model call{run.usage.calls === 1 ? "" : "s"}</span> : null}
+                  <CopyButton text={run.id} label="Copy ID" className="linkbtn" />
+                  <CopyButton text={cliCommand(run.request)} label="Copy CLI command" className="linkbtn" />
                 </p>
               </div>
-              <div className="runhead__actions">
-                {model && (
-                  <button
-                    type="button"
-                    className="modelchip"
-                    aria-expanded={modelOpen}
-                    aria-controls="model-settings"
-                    onClick={() => setModelOpen((open) => !open)}
-                  >
-                    {run.model || model.name}
-                  </button>
-                )}
-                <span className={`status status--${run.status}`}>{STATUS_LABEL[run.status]}</span>
-              </div>
+              <span className={`status status--${run.status}`}>{STATUS_LABEL[run.status]}</span>
             </header>
-            {modelOpen && model && (
-              <div id="model-settings" className="panel modelpanel">
-                <ModelSettings
-                  status={model}
-                  onSaved={(next) => {
-                    setModel(next);
-                    setModelOpen(false);
-                  }}
-                />
-              </div>
-            )}
             <RunProgress run={run} />
             {notice && <p className="error">{notice}</p>}
             {fixingRun && (

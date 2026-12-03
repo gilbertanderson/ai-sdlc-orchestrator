@@ -73,6 +73,7 @@ export default function DemoApp() {
   );
 
   useEffect(() => {
+    document.title = "FirstPass · Live demo";
     getJson<RecordingIndex>("runs/index.json")
       .then((index) => {
         setRuns(index.runs);
@@ -91,10 +92,6 @@ export default function DemoApp() {
     return `Replaying: ${recording.title}`;
   }, [run, recording]);
 
-  useEffect(() => {
-    document.title = run ? `${STATUS_LABEL[run.status]} · FirstPass` : "FirstPass · Live demo";
-  }, [run?.status]);
-
   const featured = runs?.[0];
   const findings = run?.review?.findings ?? [];
 
@@ -105,7 +102,7 @@ export default function DemoApp() {
           <span className="brand__mark" aria-hidden />
           <div>
             <h1>FirstPass</h1>
-            <p className="muted">Live demo · recorded runs</p>
+            <p className="muted">Live demo</p>
           </div>
         </div>
 
@@ -137,8 +134,7 @@ export default function DemoApp() {
 
       <main className="main">
         <p className="banner" role="note">
-          <strong>Demo:</strong> recordings of real runs of the agents, replayed in your browser. Your review is handled
-          here too, and nothing leaves this page.
+          Recordings of real agent runs, replayed in your browser. Nothing leaves this page.
         </p>
         {error && (
           <p className="error" role="alert">
@@ -150,10 +146,11 @@ export default function DemoApp() {
           <section className="intro" aria-labelledby="intro-title">
             <h2 id="intro-title">Agentic PR preparation with a human in the loop</h2>
             <ol className="steps">
-              <li>Pick a recorded run.</li>
-              <li>Watch the agents work through the diff.</li>
-              <li>Review the summary, then approve or reject.</li>
+              <li>A planner reads a branch's diff and picks the agents it needs.</li>
+              <li>They write the PR description, generate and run unit tests, and scan for security issues.</li>
+              <li>You review, edit or reject the result, then download what they prepared.</li>
             </ol>
+            <p className="muted">Each run here was recorded from the code in the repo and replays at reading pace.</p>
             {featured && (
               <button type="button" className="btn btn--primary intro__start" disabled={loading !== null} onClick={() => open(featured)}>
                 Watch a run: {featured.title.charAt(0).toLowerCase() + featured.title.slice(1)}

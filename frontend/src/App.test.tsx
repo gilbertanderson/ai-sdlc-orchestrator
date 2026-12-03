@@ -59,13 +59,9 @@ describe("ReviewPanel", () => {
   it("sends the edited title, dismissed findings and test choices", () => {
     const onSubmit = vi.fn();
     render(<ReviewPanel payload={payload} onSubmit={onSubmit} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Tests/ }));
     expect(screen.getByText(/Suspected bug in the code: test_b/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Summary" }));
     fireEvent.change(screen.getByDisplayValue("Add discounts"), { target: { value: "Add bulk discounts" } });
-    fireEvent.click(screen.getByRole("tab", { name: /Findings/ }));
     fireEvent.click(screen.getByLabelText("Dismiss Shell injection"));
-    fireEvent.click(screen.getByRole("tab", { name: /Tests/ }));
     fireEvent.click(screen.getByLabelText(/write them into the repository/));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     expect(onSubmit).toHaveBeenCalledWith({
