@@ -5,6 +5,8 @@ name: Record a Claude run
 #   anthropic: the Claude API, using the ANTHROPIC_API_KEY repository secret.
 #   bedrock:   Amazon Bedrock, using GitHub's OIDC token to assume the role from
 #              infra/bedrock-github-oidc.yaml, so no AWS keys are stored.
+#              With the ANTHROPIC_API_KEY secret set, it falls back to the Claude API
+#              if Bedrock fails, and the result is labelled with the model that ran.
 # Each provider gets its own recording (invoicing-anthropic, invoicing-bedrock). If
 # one provider fails, the PR still carries the other.
 on:
@@ -49,7 +51,9 @@ jobs:
         working-directory: backend
         env:
           LLM_PROVIDER: ${{ matrix.provider }}
-          ANTHROPIC_API_KEY: ${{ matrix.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Bedrock falls back to the Claude API when it's blocked or erroring, if the key is set.
+          LLM_FALLBACK: ${{ matrix.provider == 'bedrock' && secrets.ANTHROPIC_API_KEY != '' && 'anthropic' || '' }}
           ANTHROPIC_MODEL: claude-sonnet-5-5
           BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID || 'us.anthropic.claude-sonnet-5-5' }}
         run: >-
