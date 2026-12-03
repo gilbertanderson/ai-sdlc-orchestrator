@@ -87,7 +87,7 @@ The **Record a Claude run** workflow records the invoicing sample with Claude an
    curl -sO https://raw.githubusercontent.com/gilbertanderson/firstpass/main/infra/setup-bedrock-role.sh && bash setup-bedrock-role.sh
    ```
 
-3. Run the workflow from the Actions tab with `providers` set to `both` or `bedrock`. It assumes the role named in the `AWS_ROLE_ARN` repo variable (Settings, then Secrets and variables, then Actions), which is the ARN the setup script prints. To run a different Claude model on Bedrock, set a `BEDROCK_MODEL_ID` variable there too (for example `us.anthropic.claude-sonnet-4-6` while a new account waits on access to the newest models).
+3. Run the workflow from the Actions tab with `providers` set to `both` or `bedrock`. With the `ANTHROPIC_API_KEY` secret set, a Bedrock job falls back to the Claude API if Bedrock fails, and its result is labelled with the model that actually ran. It assumes the role named in the `AWS_ROLE_ARN` repo variable (Settings, then Secrets and variables, then Actions), which is the ARN the setup script prints. To run a different Claude model on Bedrock, set a `BEDROCK_MODEL_ID` variable there too (for example `us.anthropic.claude-sonnet-4-6` while a new account waits on access to the newest models).
 
 **Switching from the Claude API to Bedrock.** Nothing in the code changes. Once a test prompt answers in the Bedrock playground for Claude Sonnet 5.5, run the workflow again (`both` is fine) and merge its PR. The Bedrock run then sits next to the Claude API run. To show only Bedrock, delete `invoicing-anthropic.json` and its entry in `frontend/public/runs/index.json`, then remove the `ANTHROPIC_API_KEY` secret.
 
