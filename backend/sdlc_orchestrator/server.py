@@ -88,6 +88,8 @@ class Run:
     report: dict | None = None
     error: str | None = None
     model_error: dict | None = None
+    model: str = ""  # which model the run started on, for the run list
+    usage: dict = field(default_factory=dict)  # model calls and prompt characters so far
     source: dict = field(default_factory=dict)  # the request as sent, for retries
     subscribers: set[asyncio.Queue] = field(default_factory=set)
 
@@ -102,6 +104,8 @@ class Run:
             "report": self.report,
             "error": self.error,
             "model_error": self.model_error,
+            "model": self.model,
+            "usage": self.usage,
         }
 
 
@@ -109,7 +113,12 @@ class RunManager:
     def __init__(self):
         self.settings = get_settings()
         # Tolerant, so the server starts even when the model can't be set up and the dashboard can fix it.
-        self.model = ModelSwitch(get_llm(self.settings, tolerant=True), source="environment")
+        self.model = ModelSwitch(
+            get_llm(self.settings, tolerant=True),
+            source="environment",
+            max_calls=self.settings.max_model_calls,
+            max_chars=self.settings.max_input_chars,
+        )
         self.graph = build_graph(self.model, self.settings)
         self.runs: dict[str, Run] = {}
         # Keys pasted in the dashboard. Memory only: never written to disk or sent back.
@@ -124,6 +133,7 @@ class RunManager:
 
     async def _status(self, run: Run, status: str) -> None:
         run.status = status
+        run.usage = self.model.usage(run.id)
         await self.publish(run, {"type": "status", "status": status, "review": run.review_payload, "report": run.report,
                                  "error": run.error, "model_error": run.model_error})
 
@@ -167,6 +177,7 @@ class RunManager:
             if not req.repo or not (Path(req.repo) / ".git").exists():
                 raise HTTPException(400, "repo must be a path to a local git repository, or send a diff, or set demo")
         run = Run(id=uuid.uuid4().hex[:10], request=data, source=req.model_dump())
+        run.model = await asyncio.to_thread(lambda: self.model.name)  # may probe a fallback chain
         self.runs[run.id] = run
         graph_input = {"run_id": run.id, "repo": data.get("repo") or "", "base": data["base"], "head": data["head"], "diff": data.get("diff") or ""}
         asyncio.create_task(self._drive(run, graph_input))
@@ -301,7 +312,7 @@ def create_app(manager: RunManager | None = None) -> FastAPI:
     @app.get("/api/runs")
     async def list_runs() -> list[dict]:
         runs = sorted(mgr.runs.values(), key=lambda r: r.created, reverse=True)
-        return [{"id": r.id, "status": r.status, "created": r.created, "request": r.request} for r in runs]
+        return [{"id": r.id, "status": r.status, "created": r.created, "request": r.request, "model": r.model} for r in runs]
 
     @app.post("/api/runs", status_code=201)
     async def create_run(req: RunRequest) -> dict:

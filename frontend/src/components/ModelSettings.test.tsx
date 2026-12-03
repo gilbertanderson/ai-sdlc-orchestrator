@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 import type { ModelStatus } from "../types";
-import { ModelProblemPanel, ModelSettings } from "./ModelSettings";
+import { ModelSettings, RunFailedPanel } from "./ModelSettings";
 
 const status: ModelStatus = {
   name: "anthropic:claude-sonnet-5-5",
@@ -77,15 +77,34 @@ describe("ModelSettings", () => {
   });
 });
 
-describe("ModelProblemPanel", () => {
-  it("explains the failure and offers to switch and retry", async () => {
+describe("RunFailedPanel", () => {
+  const problem = { kind: "access" as const, provider: "bedrock:us.anthropic.claude-sonnet-4-6", message: "Error 002: Access to Bedrock models is not allowed", hint: "Ask the provider for access." };
+
+  it("explains a model problem, opens the form and retries after switching", async () => {
     vi.spyOn(globalThis, "fetch").mockReturnValue(reply(status));
-    const onFixed = vi.fn().mockResolvedValue(undefined);
-    const problem = { kind: "access" as const, provider: "bedrock:us.anthropic.claude-sonnet-4-6", message: "Error 002: Access to Bedrock models is not allowed", hint: "Ask the provider for access." };
-    render(<ModelProblemPanel problem={problem} status={status} onFixed={onFixed} />);
+    const onRetry = vi.fn().mockResolvedValue(undefined);
+    render(<RunFailedPanel error="x" problem={problem} status={status} onRetry={onRetry} />);
     expect(screen.getByRole("heading", { name: /bedrock:us\.anthropic\.claude-sonnet-4-6 couldn't be used/ })).toBeInTheDocument();
     expect(screen.getByText(/Error 002/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Test, switch and retry the run" }));
-    await waitFor(() => expect(onFixed).toHaveBeenCalledWith(status));
+    await waitFor(() => expect(onRetry).toHaveBeenCalledWith(status));
+  });
+
+  it("retries any failure with the same model, keeping the form closed", async () => {
+    const onRetry = vi.fn().mockResolvedValue(undefined);
+    render(<RunFailedPanel error="RuntimeError: git failed" problem={null} status={status} onRetry={onRetry} />);
+    expect(screen.getByRole("heading", { name: "The run failed" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Provider")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry with the same model" }));
+    await waitFor(() => expect(onRetry).toHaveBeenCalledWith());
+    fireEvent.click(screen.getByRole("button", { name: "Retry with another model" }));
+    expect(screen.getByLabelText("Provider")).toBeInTheDocument();
+  });
+
+  it("shows why a retry couldn't start", async () => {
+    const onRetry = vi.fn().mockRejectedValue(new Error("run is running; only failed runs can be retried"));
+    render(<RunFailedPanel error="x" problem={{ ...problem, kind: "rate" }} status={status} onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry with the same model" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("only failed runs");
   });
 });

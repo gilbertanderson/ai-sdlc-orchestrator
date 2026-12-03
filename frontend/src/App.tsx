@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type RunListItem } from "./api";
 import { AgentLanes } from "./components/AgentLanes";
-import { ModelProblemPanel, ModelSettings } from "./components/ModelSettings";
+import { ModelSettings, RunFailedPanel } from "./components/ModelSettings";
 import { ReportPanel } from "./components/ReportPanel";
 import { ReviewPanel } from "./components/ReviewPanel";
 import { RunProgress } from "./components/RunProgress";
@@ -61,11 +61,13 @@ export default function App() {
     }
   };
 
-  const fixingRun = run?.status === "error" && run.model_error ? run : null;
+  const fixingRun = run?.status === "error" ? run : null;
 
-  const retryWith = async (failed: RunSnapshot, next: ModelStatus) => {
-    setModel(next);
-    setModelOpen(false);
+  const retryWith = async (failed: RunSnapshot, next?: ModelStatus) => {
+    if (next) {
+      setModel(next);
+      setModelOpen(false);
+    }
     const { id } = await api.retryRun(failed.id);
     setSelected(id);
     refresh();
@@ -146,7 +148,10 @@ export default function App() {
                 <span className={`dot dot--${r.status}`} aria-hidden />
                 <span>
                   {r.request.demo ? "Demo" : (r.request.repo ?? "diff").split("/").pop()} · {r.request.head}
-                  <small>{new Date(r.created * 1000).toLocaleTimeString()}</small>
+                  <small>
+                    {new Date(r.created * 1000).toLocaleTimeString()}
+                    {r.model && ` · ${r.model}`}
+                  </small>
                 </span>
               </button>
             </li>
@@ -175,21 +180,22 @@ export default function App() {
                 </h2>
                 <p className="muted">
                   Run {run.id} · {connected ? "live" : "reconnecting"}
+                  {run.model && ` · ${run.model}`}
+                  {run.usage?.calls ? ` · ${run.usage.calls} model call${run.usage.calls === 1 ? "" : "s"}` : ""}
                 </p>
               </div>
               <span className={`status status--${run.status}`}>{STATUS_LABEL[run.status]}</span>
             </header>
             <RunProgress run={run} />
             {notice && <p className="error">{notice}</p>}
-            {fixingRun?.model_error ? (
-              <ModelProblemPanel
+            {fixingRun && (
+              <RunFailedPanel
                 key={fixingRun.id}
-                problem={fixingRun.model_error}
+                error={fixingRun.error}
+                problem={fixingRun.model_error ?? null}
                 status={model}
-                onFixed={(next) => retryWith(fixingRun, next)}
+                onRetry={(next) => retryWith(fixingRun, next)}
               />
-            ) : (
-              run.error && <p className="error">{run.error}</p>
             )}
             <AgentLanes run={run} />
             {run.status === "awaiting_review" && run.review && (

@@ -75,9 +75,13 @@ export interface RunSnapshot {
   error: string | null;
   /** Set when the run failed because the model couldn't be used. */
   model_error?: ModelProblem | null;
+  /** The model the run started on. */
+  model?: string;
+  /** Model calls and prompt characters so far. */
+  usage?: { calls: number; chars: number };
 }
 
-export type ModelProblemKind = "key" | "billing" | "access" | "model" | "rate" | "reply" | "network" | "other";
+export type ModelProblemKind = "key" | "billing" | "access" | "model" | "rate" | "reply" | "network" | "limit" | "other";
 
 export interface ModelProblem {
   kind: ModelProblemKind;

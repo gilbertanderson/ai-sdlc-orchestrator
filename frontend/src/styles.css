@@ -344,3 +344,5 @@ select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .modelfix p { margin: 0; }
 .modelfix__message { color: var(--text); overflow-wrap: anywhere; }
 .modelfix .modelform { margin-top: 6px; }
+.modelfix__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.runlink small { overflow-wrap: anywhere; }
