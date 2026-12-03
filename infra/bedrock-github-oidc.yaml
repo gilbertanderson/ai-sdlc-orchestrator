@@ -28,7 +28,7 @@ Resources:
   RecorderRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: prereviewer-github-bedrock
+      RoleName: firstpass-github-bedrock
       Description: Assumed by FirstPass's "Record a Bedrock run" workflow on main.
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
@@ -44,9 +44,6 @@ Resources:
               StringLike:
                 # Both subject formats: by name, and by the account and repo IDs.
                 token.actions.githubusercontent.com:sub:
-                  - repo:gilbertanderson/ai-sdlc-orchestrator:ref:refs/heads/main
-                  - repo:gilbertanderson@24436498/ai-sdlc-orchestrator@1469755115:ref:refs/heads/main
-                  # The repo's new name; the IDs don't change with a rename.
                   - repo:gilbertanderson/firstpass:ref:refs/heads/main
                   - repo:gilbertanderson@24436498/firstpass@1469755115:ref:refs/heads/main
       Policies:
